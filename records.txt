@@ -1,0 +1,47 @@
+---
+DATE: 2026-12-13 21:03
+SESSION SUMMARY: Built the Double Down rules engine, balanced it by simulation, pushed it to GitHub, renamed properties to brand + state names, set up CLAUDE.md and records.txt.
+
+TASKS ASSIGNED:
+- Plan an online demo; before building it, run calculations and tests to balance the game (poor class not disadvantaged, government not too strong).
+- Apply the rule changes: poor lap bonus $300, 10% income tax for poor, $75 tax tile for poor, rent-only taxes, one office per property, Cheat Pass cards, $100 false-accusation payment, rounded prices.
+- Propose distinct strategies for middle vs rich, or remove the middle class.
+- Push current and future tests to https://github.com/Azat-Shakirov/double-down.
+- Rename properties to popular brand names that are consistent and easy to memorize, then build the demo.
+- Push every change; create a CLAUDE.md and records file like the template provided.
+
+ACTIONS TAKEN:
+- Wrote src/engine.js (40-tile board, classes, government, strikes, policy/karma/cheat decks, cheating and challenges), src/sim.js, src/tune.js.
+- Tuned configs by coordinate descent with common random numbers; stored in config/.
+- Wrote tests/balance.test.js (7 tests, about 50 s); mutation checks confirmed they fail when a rule is broken.
+- Pushed the first commit to origin main; later commits use the user's identity.
+- Renamed all 22 properties: 8 brand sets (Starbucks, Walmart, FedEx, UPS, Home Depot, T-Mobile, Coca-Cola, McDonald's), each in one US region, 22 unique states. Tile positions unchanged.
+- Aligned DEFAULT_CFG with config/recommended.json and made rentTable default to makeRentTable(). npm test: 7/7 pass after the rename and default changes.
+- Added tools/property_table.js and tools/property_pdf.py; regenerated config/property_table.csv and docs/property_table.pdf with brand + state names.
+- Ran a secrets scan (patterns, sensitive filenames, personal emails): clean.
+- Created CLAUDE.md and records.txt.
+
+DECISIONS MADE:
+- Tax on rent only, no purchase tax — WHY: purchase tax drove most of the government's advantage (lift +7.5 with it on vs about +4.9 off); rent-only keeps the seat worth taking but not decisive.
+- Poor starts $700 with $300 lap bonus; middle 1200 / lap 180; rich 1250 / lap 170; later seats +$60 each — WHY: tuned so 3-player win rates land at about 34/34/32 (poor/middle/rich).
+- Strike limits poor 2 / middle 3 / rich 2 — WHY: user's rule.
+- Tax Hike policy removed from the deck, Wealth Levy set to $75 — WHY: both dominated the sims (+14 and +13 lift).
+- One office per property, rent x18 — WHY: user's rule; a multi-office ladder was too steep.
+- All prices and rents rounded (10/20/25/40/...) — WHY: user asked for round numbers; table re-tuned around them.
+- Properties named Brand + State, one brand per colour set — WHY: user asked for names that are consistent and easy to memorize; brands are fine because the game is not commercial.
+- Demo architecture: event-sourced replay. Human choices are stored as an answers list and the seeded game is re-run from the start for each action — WHY: gives undo for free and leaves the bot logic and RNG order untouched.
+- Commits use name Azat Shakirov and the GitHub noreply email — WHY: user's rule not to credit AI tools, and to avoid exposing his school email in history.
+
+ISSUES ENCOUNTERED:
+- Cheat simulation showed NaN and 99.6% early endings — RESOLUTION: an override dropped default cheat params; fixed by spreading DEFAULT_CFG.cheat; re-run matched the analytic model.
+- Push failed at first (GitHub not linked, token invalid) — RESOLUTION: user connected GitHub, repo attached with push access, push succeeded.
+- A harmless "push negotiation failed" warning appears on push — RESOLUTION: ignored; git ls-remote confirms the remote head matches.
+- First pushed commit (ba0296e) has the wrong author identity (an AI tool), against the attribution rule — UNRESOLVED: fixing needs a history rewrite and force-push; waiting for the user's approval.
+- Middle and rich classes play almost identically (about 6.5 properties, 1.3 offices, about $835 rent income each) because money-only perks do not change bot behaviour — UNRESOLVED: user has not chosen between dropping the middle class and adding class-specific actions (watchdog / influence buyer / street-smart poor).
+- docs/RESULTS.md and README still show the old sector names — UNRESOLVED: update with the brand + state names.
+
+OPEN ITEMS:
+- Add human-decision hooks and the replay API to the engine, with tests (determinism, undo, completion, invariants); re-run the balance suite to confirm bots are unchanged.
+- Build demo/index.html (build script inlines src/engine.js), check it in a browser, publish it, update README.
+- Decide: two classes vs three; which class perks; government vacancy rule (Start-only is current); the policy list; whether to rewrite commit ba0296e.
+---
