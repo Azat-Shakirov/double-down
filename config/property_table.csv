@@ -1,0 +1,23 @@
+Set,Property,Price,Rent,Set rent,Office cost,Office rent
+Green,Software,60,10,20,150,180
+Green,Info Tech,60,10,20,150,180
+Teal,Cyber Sec,100,20,40,150,360
+Teal,AI Lab,110,20,40,150,360
+Teal,Data,120,25,50,150,450
+Purple,Banking,130,25,50,300,450
+Purple,Insurance,140,30,60,300,540
+Purple,Investment,160,35,70,300,630
+Brown,Engineering,180,40,80,300,720
+Brown,Design,190,40,80,300,720
+Brown,Manufac,200,45,90,300,810
+Orange,E-Comm,210,50,100,450,900
+Orange,Supply,220,50,100,450,900
+Orange,Trade,240,60,120,450,1080
+Magenta,Graphics,260,65,130,450,1170
+Magenta,Advertising,270,70,140,450,1260
+Magenta,Media,280,70,140,450,1260
+Red,HR,290,75,150,600,1350
+Red,Legal,300,80,160,600,1440
+Red,Consulting,320,85,170,600,1530
+Yellow,Strategy,360,105,210,600,1890
+Yellow,IQ,400,120,240,600,2160

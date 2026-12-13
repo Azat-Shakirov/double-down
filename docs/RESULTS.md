@@ -1,0 +1,20 @@
+# Results log (newest first)
+
+## Round 3: rent-only tax, round numbers, middle vs rich
+- Rent-only tax drops the government holder's edge to about +5 pts (3p +4.9, 4p +4.7), from about +6 with half-rate purchase tax and +9 with full purchase tax.
+- Three-class tune (poor lap fixed at $300, poor pays Income Tax tiles): start 700/1200/1250, lap 300/180/170, seat bonus $60. Win rates 3p 34.3/33.8/31.9, 4p 24.5/26.0/24.5.
+- Poor/rich-only tune: start 700/1250, lap 300/170, seat $50. Win rates 2p 51.3/48.7, 3p 34.4/32.2, 4p 24.7/25.3.
+- Middle and rich are nearly identical under rent-only tax (6.6 vs 6.4 properties, 1.3 offices each, about $835 rent income each; tax paid $26 vs $61 per game).
+- Money perks (rich office -30%, $100 strike bribe, middle -10% price, cheaper buyouts) barely change class behaviour because bots play every class the same way. Distinct strategies need class-specific actions, which only playtests can validate.
+
+## Round 2: your changes
+- Poor lap bonus $300, purchase tax halved, poor pays income-tax tiles, one office per property (3x old per-office cost, rent x18), Cheat tile replaced by Karma at index 27, Cheat Pass deck, false accusation $100.
+- Tuned (30 rounds): start 700/1200/1250, lap 300/175/175, seat $80. Win rates 3p 35.6/31.9/32.5, 4p 25.2/24.8/25.0.
+- Game length matters: poor wins 13.6% at 12 rounds, 26% at 20, 40.5% at 40 (lap bonus compounds). A 15-round game balances on cash alone (poor start about $910) but the government seat is vacant about 60% of the time and its holder gains about +12.7 pts.
+
+## Round 1: baseline
+- Government edge is driven almost entirely by tax revenue; purchase tax is the dominant lever. Control run with zero tax and no policy gave lift +1.3 (measurement valid).
+- Policy dominance (forced every term): Tax Hike +14, Wealth Levy +13. Tax Hike removed, Wealth Levy cut to $75.
+- Seat order: seat 1 wins about 38% vs 29% for seat 3 (3p) without compensation; later-seat cash bonus fixes it.
+- Cheating: player break-even at a 33% catch rate (EV = d*(1-3c)), government at 20% (EV = d*(1-5c), plus a strike). Simulation matches (about 31%).
+- Government seat is vacant about 50% of rounds under the Start-only rule (landing on one tile, about 7% per round with 3 players).

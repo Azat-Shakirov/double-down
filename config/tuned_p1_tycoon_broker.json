@@ -1,0 +1,22 @@
+{
+ "x": {
+  "sp": 800,
+  "sm": 1250,
+  "sr": 1250,
+  "lp": 300,
+  "lm": 170,
+  "lr": 170,
+  "seat": 60
+ },
+ "extra": {
+  "classPerks": {
+   "rich": {
+    "officeCost": 0.7
+   },
+   "middle": {
+    "buyout": 1.5
+   }
+  }
+ },
+ "nc": 3
+}
