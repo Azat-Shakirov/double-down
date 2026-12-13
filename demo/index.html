@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Down</title>
+<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. Players buy brand-and-state properties, take the government seat on the Start tile, collect rent tax, and can bluff about hidden offices or underpay rent. Hot-seat for 1 to 4 humans with bots, black and yellow board, rulebook and undo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: black-and-yellow board on the left, one decision card plus ledger on the right. */
+:root {
+  --ink: #0f0f0f; --panel: #1a1a18; --line: #34332e; --text: #f4f1e6; --mute: #a29f92; --gold: #ffcc00;
+  --good: #7bd88f; --bad: #ff6b5e; --warn: #ffab3d;
+  --display: 'Alfa Slab One', 'Rockwell', 'Georgia', serif; --body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.4; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-weight: 400; font-family: var(--display); }
+.num { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 18px 16px 40px; align-items: start; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbar .brand { font-family: var(--display); font-size: 26px; color: var(--gold); letter-spacing: .5px; }
+.topbar .sp { flex: 1; }
+.btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.btn:hover { border-color: var(--gold); }
+.btn.gold { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+.btn.gold:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .4; cursor: default; }
+</style>
+<div id="root"></div>
+
+<style>
+/* board */
+.board { position: relative; aspect-ratio: 1; width: 100%; max-width: 780px; margin: 0 auto; container-type: inline-size; display: grid;
+  grid-template-columns: 1.5fr repeat(9, 1fr) 1.5fr; grid-template-rows: 1.5fr repeat(9, 1fr) 1.5fr; gap: .25cqw; background: #000; border: .5cqw solid #000; border-radius: 1cqw; }
+.tile { position: relative; background: #0b0b0b; color: #fff; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: .15cqw solid #262622; }
+.tile .band { background: var(--c, #444); color: #fff; font-weight: 700; font-size: 1.15cqw; line-height: 1.1; padding: .45cqw .3cqw; text-align: center; text-shadow: 0 1px 1px rgba(0,0,0,.45); }
+.tile .st { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.2cqw; line-height: 1.1; padding: 0 .3cqw; font-weight: 500; }
+.tile .pr { text-align: center; font-size: 1.1cqw; color: var(--mute); padding-bottom: .5cqw; }
+.tile .own { position: absolute; top: 0; right: 0; width: 1.5cqw; height: 1.5cqw; border-radius: 0 0 0 100%; }
+.tile .hq { position: absolute; left: .3cqw; bottom: .3cqw; font-size: 1cqw; font-weight: 700; color: #111; background: var(--gold); padding: 0 .35cqw; border-radius: .3cqw; }
+.tile .toks { position: absolute; inset: auto 0 .2cqw 0; display: flex; justify-content: center; gap: .2cqw; flex-wrap: wrap; z-index: 2; }
+.tok { width: 2.3cqw; height: 2.3cqw; border-radius: 50%; background: var(--pc); border: .2cqw solid #fff; color: #111; font-size: 1.3cqw; font-weight: 700; display: grid; place-items: center; box-shadow: 0 .2cqw .5cqw rgba(0,0,0,.6); }
+.tile.corner { background: var(--gold); color: #111; align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.5cqw; line-height: 1.05; padding: .5cqw; }
+.tile.corner small { font-family: var(--body); font-weight: 700; font-size: 1cqw; margin-top: .3cqw; }
+.tile.deck { align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.35cqw; }
+.tile.deck small { font-family: var(--body); font-weight: 500; font-size: .95cqw; color: rgba(0,0,0,.7); }
+.tile.karma { background: #2f9e44; } .tile.policy { background: #ffcc00; color: #111; } .tile.cheat { background: #f08a24; color: #111; }
+.tile.tax { background: #c62828; }
+.tile.fact .band { background: #5b5a52; }
+.tile.fact .st { font-size: 1.3cqw; }
+.center { grid-area: 2 / 2 / 11 / 11; background: radial-gradient(circle at 50% 40%, #1c1b17, #0b0b0a 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3cqw; gap: 1.2cqw; }
+.center .logo { font-family: var(--display); font-size: 7cqw; line-height: .95; color: var(--gold); transform: rotate(-4deg); text-shadow: .5cqw .5cqw 0 #000; }
+.center .round { font-size: 1.7cqw; letter-spacing: .25cqw; text-transform: uppercase; color: var(--mute); }
+.center .recent { width: 78%; font-size: 1.55cqw; line-height: 1.35; color: var(--text); min-height: 8cqw; display: flex; flex-direction: column; gap: .5cqw; }
+.center .recent div { opacity: .6; } .center .recent div:last-child { opacity: 1; font-weight: 700; }
+.center .govchip { font-size: 1.5cqw; background: #111; border: .15cqw solid var(--gold); color: var(--gold); border-radius: 99px; padding: .5cqw 1.6cqw; }
+</style>
+<style>
+/* side column */
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card h3 { font-size: 16px; margin-bottom: 8px; color: var(--gold); }
+.decide { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.decide .prompt { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.opt { text-align: left; background: #232320; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; }
+.opt:hover { border-color: var(--gold); }
+.opt kbd { font-family: var(--body); font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.opt.main { background: var(--gold); color: #111; font-weight: 700; border-color: var(--gold); }
+.opt.main kbd { color: #333; border-color: #333; }
+.opt.risky { border-color: var(--warn); } .opt.risky kbd { color: var(--warn); border-color: var(--warn); }
+.tcard { border-left: 6px solid var(--c); background: #111; border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.tcard span { color: var(--mute); }
+.hint { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.pl { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.pl:first-of-type { border-top: 0; }
+.pl .dot { width: 26px; height: 26px; border-radius: 50%; background: var(--pc); color: #111; font-weight: 700; display: grid; place-items: center; }
+.pl .nm { font-weight: 700; } .pl .meta { grid-column: 2 / 4; font-size: 12.5px; color: var(--mute); display: flex; gap: 6px; flex-wrap: wrap; }
+.pl.out { opacity: .45; }
+.pill { font-size: 11.5px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; color: var(--text); }
+.pill.gov { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+.pill.poor { border-color: #6cc3ff; } .pill.middle { border-color: #b7a6ff; } .pill.rich { border-color: #ffd27a; }
+.pips { display: inline-flex; gap: 5px; vertical-align: middle; } .pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bad); } .pips i.on { background: var(--bad); }
+.log { max-height: 300px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.log div { display: flex; gap: 8px; } .log b { color: var(--mute); font-weight: 500; min-width: 28px; font-size: 11.5px; padding-top: 1px; }
+.log .new { color: var(--gold); }
+.log .priv { color: var(--warn); }
+.curtain { text-align: center; padding: 18px 8px; } .curtain h2 { font-size: 22px; color: var(--gold); margin-bottom: 6px; }
+.err { color: var(--bad); font-size: 13px; margin-top: 8px; }
+.end table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; } .end td.r, .end th.r { text-align: right; }
+</style>
+<style>
+/* setup + rulebook */
+.setup { max-width: 640px; margin: 28px auto; padding: 0 16px; }
+.setup h1 { font-size: 54px; color: var(--gold); transform: rotate(-2deg); margin-bottom: 4px; text-shadow: 3px 3px 0 #000; }
+.setup .tag { color: var(--mute); margin-bottom: 18px; max-width: 52ch; }
+.setup .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.setup .seg button { background: var(--panel); border: 0; padding: 7px 14px; } .setup .seg button.on { background: var(--gold); color: #111; font-weight: 700; }
+.setup .prow { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.setup input[type=text], .setup select { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; }
+.cls b { color: var(--text); }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: start center; overflow: auto; padding: 24px 12px; z-index: 20; }
+.modal .sheet { background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; max-width: 760px; width: 100%; padding: 20px 22px; }
+.modal h2 { font-size: 26px; color: var(--gold); margin-bottom: 6px; } .modal h3 { font-size: 17px; color: var(--gold); margin: 18px 0 6px; }
+.modal p, .modal li { max-width: 68ch; } .modal ul { padding-left: 20px; margin: 6px 0; }
+.modal table { width: 100%; border-collapse: collapse; font-size: 13.5px; display: block; overflow-x: auto; } .modal th, .modal td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; } .modal td.r, .modal th.r { text-align: right; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+</style>
+<script>
+const E = (function () { const module = { exports: {} };
+'use strict';
+// Double Down - rules engine (pure, deterministic given seed). Shared by sims and the future web demo.
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------- interactive plumbing (used only when a player is human)
+// The demo replays the whole seeded game from the start for every click: human choices are stored as an answers list,
+// ask() returns the next stored answer, or throws NeedInput when the game has to wait for a human. Bots never call it,
+// so simulations are unchanged (same RNG order).
+class NeedInput extends Error { constructor(req) { super('need input'); this.req = req; } }
+function ask(S, req) {
+  if (S.ai < S.answers.length) {
+    const a = S.answers[S.ai];
+    if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
+    S.ai++; return a;
+  }
+  throw new NeedInput(req);
+}
+const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv }); };
+const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
+
+// ---------------------------------------------------------------- board (read from the image, clockwise from Start)
+const GROUPS = ['green', 'teal', 'purple', 'brown', 'orange', 'magenta', 'red', 'yellow'];
+const OFFICE_COST = [50, 50, 100, 100, 150, 150, 200, 200];
+// Each colour set is one brand (logo colour = tile colour) in one US region; every state appears once.
+const BRANDS = ['Starbucks', 'Walmart', 'FedEx', 'UPS', 'Home Depot', 'T-Mobile', 'Coca-Cola', "McDonald's"];
+const P = (state, g, price) => ({ t: 'prop', name: BRANDS[g] + ' ' + state, brand: BRANDS[g], state, g, price });
+const F = (name) => ({ t: 'fact', name, price: 200 });
+const TILES = [
+  { t: 'start', name: 'Double Down' },
+  P('Oregon', 0, 60), { t: 'karma' }, P('Washington', 0, 60), { t: 'taxpct', pct: 0.10 }, F('Coal'),
+  P('Arkansas', 1, 100), P('Oklahoma', 1, 110), { t: 'policy' }, P('Texas', 1, 120),
+  { t: 'prison' },
+  P('Indiana', 2, 130), { t: 'cheat' }, P('Michigan', 2, 140), P('Ohio', 2, 160), F('Copper'),
+  P('Alabama', 3, 180), { t: 'karma' }, P('North Carolina', 3, 190), P('Georgia', 3, 200),
+  { t: 'judge' },
+  P('Maryland', 4, 210), { t: 'policy' }, P('Virginia', 4, 220), P('Pennsylvania', 4, 240), F('Cement'),
+  P('Nevada', 5, 260), { t: 'karma' }, P('Utah', 5, 270), P('Colorado', 5, 280),
+  { t: 'gotoprison' },
+  P('Connecticut', 6, 290), P('New Jersey', 6, 300), { t: 'karma' }, P('Massachusetts', 6, 320), F('Steel'), { t: 'cheat' },
+  P('New York', 7, 360), { t: 'taxflat', amt: 75 }, P('California', 7, 400),
+];
+const GROUP_TILES = GROUPS.map((_, g) => TILES.map((t, i) => (t.t === 'prop' && t.g === g ? i : -1)).filter((i) => i >= 0));
+const FACT_TILES = TILES.map((t, i) => (t.t === 'fact' ? i : -1)).filter((i) => i >= 0);
+const TILE_JUDGE = 20, TILE_PRISON = 10;
+
+// ---------------------------------------------------------------- default config (everything tunable lives here)
+const DEFAULT_CFG = {
+  rounds: 30,
+  start: { poor: 700, middle: 1200, rich: 1250 },
+  lap: { poor: 300, middle: 180, rich: 170 },
+  tax: { poor: 0, middle: 10, rich: 20 },               // per taxed transaction, paid to government
+  strikeLimit: { poor: 2, middle: 3, rich: 2 },
+  rentScale: 3, officeMult: [1, 18], officeCostScale: 3, factRent: [25, 50, 100, 200], maxOffice: 1,
+  prisonFine: 50,
+  cheat: { inflate: 0.5, vigilance: 0.35, falseAlarm: 0.03, falseFine: 100, passMinAmt: 60, fineMult: 2, govFineMult: 4 },
+  cheatByClass: null,            // e.g. {poor:{rate:.2,govRate:.2},...}; default everyone honest
+  buyReserve: 60, officeReserve: 150,
+  tradeMult: 2.0,                // bots buy out the last tile of a set at this x price; null disables trading
+  forcePolicy: null,             // null = gov picks best of 2 drawn; 'none' = no policies; or a policy id
+  govEnabled: true,
+  rentTable: null,              // {tileIndex:{base,office}} explicit rounded rents (see makeRentTable)
+  classPerks: {},               // e.g. {rich:{officeCost:0.7,bribe:100,fineMult:0.5}, middle:{buyout:1.5,priceMult:.9}}
+  excludePolicies: ['taxHike'],          // policy ids removed from the deck
+  levyAmt: 75,                 // Wealth Levy one-shot amount
+  poorExemptTiles: false,        // poor also skips the two Income Tax tiles
+  judgeClaims: false,           // vacant seat can also be claimed by landing on Judge
+  passClaims: false,            // vacant seat can be claimed by passing Start
+  purchaseTaxMult: 0,           // tax on bank purchases/office builds as a fraction of the normal rate (1 = user's choice, 0 = rent only)
+  seatBonus: 60,                 // extra starting cash per seat index (0 = first player)
+  startGov: false,              // seat is filled at game start by a random player
+};
+
+// ---------------------------------------------------------------- mods set by policies
+const newMods = () => ({
+  rentG: new Array(8).fill(1), factRent: 1, taxMult: 1, priceMult: 1, officeCostMult: 1, incomeTaxMult: 1,
+  prisonMult: 1, catchMult: 1, fineMult: 1, lapAdd: { poor: 0, middle: 0, rich: 0 }, lapMult: 1,
+});
+
+// ---------------------------------------------------------------- helpers
+const perk = (S, p, k, d) => { const e = S.cfg.classPerks[p.cls]; return e && e[k] !== undefined ? e[k] : d; };
+const alive = (S) => S.players.filter((p) => !p.bankrupt);
+const hasSet = (S, pid, g) => GROUP_TILES[g].every((i) => S.owner[i] === pid);
+const factCount = (S, pid) => FACT_TILES.filter((i) => S.owner[i] === pid).length;
+const baseRent = (price, c) => Math.max(2, Math.round((price / 10) * (0.5 + price / 800) * c.rentScale));
+const sample = (S, arr) => arr[Math.floor(S.R() * arr.length)];
+
+function rentOf(S, i) {
+  const t = TILES[i], c = S.cfg, o = S.owner[i];
+  if (t.t === 'fact') return Math.max(1, Math.round(c.factRent[factCount(S, o) - 1] * c.rentScale * S.mods.factRent));
+  let r = c.rentTable ? (S.level[i] > 0 ? c.rentTable[i].office : c.rentTable[i].base) : baseRent(t.price, c) * c.officeMult[S.level[i]];
+  if (S.level[i] === 0 && hasSet(S, o, t.g)) r *= 2;
+  return Math.max(1, Math.round(r * S.mods.rentG[t.g]));
+}
+
+function netWorth(S, p) {
+  let w = p.cash;
+  for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) {
+    w += TILES[i].price;
+    if (TILES[i].t === 'prop') w += S.level[i] * Math.round(OFFICE_COST[TILES[i].g] * S.cfg.officeCostScale);
+  }
+  return w;
+}
+
+// ---------------------------------------------------------------- money
+function liquidate(S, p, need) {
+  while (p.cash < need) {
+    let best = -1;
+    for (let i = 0; i < 40; i++) if (S.owner[i] === p.id && S.level[i] > 0 && (best < 0 || S.level[i] > S.level[best])) best = i;
+    if (best >= 0) { S.level[best]--; p.cash += Math.round(OFFICE_COST[TILES[best].g] * S.cfg.officeCostScale) / 2; continue; }
+    let sell = -1;
+    for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) {
+      const inSet = TILES[i].t === 'prop' && hasSet(S, p.id, TILES[i].g);
+      const key = TILES[i].price + (inSet ? 1000 : 0);
+      if (sell < 0 || key < sell.key) sell = { i, key };
+    }
+    if (sell < 0) break;
+    S.owner[sell.i] = -1; S.level[sell.i] = 0; p.cash += TILES[sell.i].price / 2;
+  }
+}
+
+function pay(S, p, amt, to) {            // to = player or null (bank). returns true if fully paid
+  if (amt <= 0) return true;
+  if (p.cash < amt) liquidate(S, p, amt);
+  if (p.cash >= amt) { p.cash -= amt; if (to) to.cash += amt; return true; }
+  goBankrupt(S, p, to);
+  return false;
+}
+
+function goBankrupt(S, p, to) {
+  p.bankrupt = true;
+  L(S, p.id, p.name + ' is bankrupt' + (to ? ' (assets go to ' + to.name + ')' : ' (assets return to the bank)'));
+  if (to) to.cash += p.cash;
+  p.cash = 0;
+  for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) { S.owner[i] = to ? to.id : -1; S.level[i] = 0; }
+  S.stats.bankrupt.push(p.cls);
+  if (S.gov === p.id) removeGov(S);
+  if (alive(S).length <= 1) S.over = true;
+}
+
+// ---------------------------------------------------------------- policies
+function groupVals(S, gid, gi) {
+  let g = 0, o = 0;
+  GROUP_TILES[gi].forEach((i) => { const ow = S.owner[i]; if (ow === gid) g += TILES[i].price; else if (ow >= 0) o += TILES[i].price; });
+  return [g, o];
+}
+function bestGroup(S, gid, fn) {
+  if (gid < 0) return Math.floor(S.R() * 8);
+  let best = 0, bs = -1e9;
+  for (let gi = 0; gi < 8; gi++) { const [g, o] = groupVals(S, gid, gi); const s = fn(g, o); if (s > bs) { bs = s; best = gi; } }
+  return best;
+}
+const others = (S, gid) => alive(S).filter((q) => q.id !== gid);
+
+const POLICIES = [
+  { id: 'rentControl', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => o - 2 * g); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Control: ' + BRANDS[gi] + ' rents are halved', score: 0.02 * o - 0.04 * g, apply: () => { S.mods.rentG[gi] = 0.5; } }; } },
+  { id: 'rentBoom', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => g - o); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Boom: ' + BRANDS[gi] + ' rents x1.5', score: 0.03 * g - 0.02 * o, apply: () => { S.mods.rentG[gi] = 1.5; } }; } },
+  { id: 'taxHike', make(S, gid) { const sc = others(S, gid).reduce((a, q) => a + S.cfg.tax[q.cls], 0); return { label: 'Tax Hike: rent tax doubled', score: sc * 0.8, apply: () => { S.mods.taxMult = 2; } }; } },
+  { id: 'taxHoliday', make(S) { return { label: 'Tax Holiday: no rent tax', score: -50, apply: () => { S.mods.taxMult = 0; } }; } },
+  { id: 'factLevy', make(S, gid) { const mine = factCount(S, gid); return { label: mine >= 2 ? 'Resource Levy: resource rents x1.5' : 'Resource Relief: resource rents halved', score: mine >= 2 ? 12 : -4, apply: () => { S.mods.factRent = mine >= 2 ? 1.5 : 0.5; } }; } },
+  { id: 'landSale', make(S) { return { label: 'Land Sale: properties cost 20% less', score: 6, apply: () => { S.mods.priceMult = 0.8; } }; } },
+  { id: 'buildStimulus', make(S) { return { label: 'Build Stimulus: offices cost half', score: -10, apply: () => { S.mods.officeCostMult = 0.5; } }; } },
+  { id: 'austerity', make(S, gid) { return { label: 'Austerity: income tax tiles doubled', score: 3 * others(S, gid).filter((q) => q.cls !== 'poor').length, apply: () => { S.mods.incomeTaxMult = 2; } }; } },
+  { id: 'toughOnCrime', make(S) { return { label: 'Tough on Crime: prison fine doubled', score: 4, apply: () => { S.mods.prisonMult = 2; } }; } },
+  { id: 'welfare', make(S, gid) { const poor = gid >= 0 && S.players[gid].cls === 'poor'; return { label: 'Welfare: poor lap bonus +$100', score: poor ? 30 : -10, apply: () => { S.mods.lapAdd.poor += 100; } }; } },
+  { id: 'audit', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Audit: cheaters are caught twice as often', score: cheater ? -20 : 5, apply: () => { S.mods.catchMult = 2; } }; } },
+  { id: 'amnesty', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Amnesty: cheating fines halved', score: cheater ? 15 : -5, apply: () => { S.mods.fineMult = 0.5; } }; } },
+  { id: 'wealthLevy', make(S, gid) { return { label: 'Wealth Levy: the richest rival pays you $' + S.cfg.levyAmt, score: 120, apply: () => {
+      const r = others(S, gid).sort((a, b) => b.cash - a.cash)[0];
+      if (r && gid >= 0 && r.cash > 300) { const amt = S.cfg.levyAmt; r.cash -= amt; S.players[gid].cash += amt; S.stats.leviesPaid++; L(S, gid, r.name + ' pays the $' + amt + ' wealth levy'); }
+    } }; } },
+  { id: 'bailout', make(S, gid) { const poorest = alive(S).sort((a, b) => a.cash - b.cash)[0]; return { label: 'Bailout: the poorest player gets $150', score: poorest && poorest.id === gid ? 100 : -20, apply: () => { const p = alive(S).sort((a, b) => a.cash - b.cash)[0]; if (p) { p.cash += 150; L(S, p.id, p.name + ' receives the $150 bailout'); } } }; } },
+  { id: 'lapStimulus', make(S) { return { label: 'Lap Stimulus: lap bonuses x1.5', score: -5, apply: () => { S.mods.lapMult = 1.5; } }; } },
+];
+const POLICY_IDS = POLICIES.map((p) => p.id);
+
+function installPolicy(S, gid, caretaker) {
+  const c = S.cfg;
+  const POOL = POLICIES.filter((p) => !c.excludePolicies.includes(p.id));
+  if (c.forcePolicy === 'none') return;
+  let chosen;
+  if (c.forcePolicy && c.forcePolicy !== 'random') chosen = POLICIES.find((p) => p.id === c.forcePolicy).make(S, gid);
+  else if (caretaker || c.forcePolicy === 'random') chosen = sample(S, POOL).make(S, gid);
+  else {
+    const a = sample(S, POOL); let b = sample(S, POOL); while (b === a) b = sample(S, POOL);
+    const ca = a.make(S, gid), cb = b.make(S, gid);
+    if (S.players[gid].human) {
+      const pick = ask(S, { type: 'policy', pid: gid, prompt: 'You are the government. Pick one policy.', options: [{ id: a.id, label: ca.label }, { id: b.id, label: cb.label }] });
+      chosen = pick === a.id ? ca : cb;
+    } else chosen = ca.score >= cb.score ? ca : cb;
+  }
+  S.policyLabel = chosen.label; S.policyBy = gid;
+  L(S, gid, (caretaker ? 'Caretaker policy: ' : 'Policy: ') + chosen.label);
+  chosen.apply();
+}
+
+// ---------------------------------------------------------------- government
+function becomeGov(S, p) {
+  if (!S.cfg.govEnabled) return;
+  S.gov = p.id; S.strikes = 0; S.mods = newMods(); S.stats.govTerms++; p.govSince = S.round;
+  L(S, p.id, p.name + ' becomes the government');
+  installPolicy(S, p.id, false);
+}
+function removeGov(S) {
+  if (S.gov < 0) return;
+  S.stats.govEnds++;
+  L(S, S.gov, S.players[S.gov].name + ' loses the government seat');
+  S.gov = -1; S.strikes = 0; S.mods = newMods();
+  installPolicy(S, -1, true);               // caretaker event: random policy applies until next government
+}
+function giveStrike(S) {
+  if (S.gov < 0) return;
+  S.strikes++; S.stats.strikes++;
+  L(S, S.gov, 'Strike ' + S.strikes + '/' + S.cfg.strikeLimit[S.players[S.gov].cls] + ' against ' + S.players[S.gov].name);
+  if (S.strikes >= S.cfg.strikeLimit[S.players[S.gov].cls]) removeGov(S);
+}
+
+// ---------------------------------------------------------------- cheating-aware settlement
+function cheatRates(S, p) {
+  const m = S.cfg.cheatByClass; if (!m || p.human) return [0, 0];
+  const e = m[p.cls] || { rate: 0, govRate: 0 }; return [e.rate, e.govRate];
+}
+// payer owes `amt` to `owner` (a player). One party may cheat (owner inflates / payer deflates). Other party may challenge.
+const takePass = (p, type) => { const k = p.passes.indexOf(type); if (k < 0) return false; p.passes.splice(k, 1); return true; };
+function settle(S, payer, owner, amt, kind) {
+  const c = S.cfg.cheat, st = S.stats;
+  payer.ps.rentOut += amt; owner.ps.rentIn += amt;
+  const delta = Math.max(1, Math.round(amt * c.inflate));
+  // Cheat Pass cards: one unpunished cheat action (bots wait for a rent worth cheating on)
+  if (amt >= c.passMinAmt && owner.passes.includes('overcharge') && takePass(owner, 'overcharge')) {
+    st.passUsed++; st.passNet[owner.cls] += delta; pay(S, payer, amt + delta, owner); return;
+  }
+  if (amt >= c.passMinAmt && payer.passes.includes('underpay') && takePass(payer, 'underpay')) {
+    st.passUsed++; st.passNet[payer.cls] += delta; pay(S, payer, Math.max(0, amt - delta), owner); return;
+  }
+  let cheater = null, claim = amt;
+  const [or, og] = cheatRates(S, owner), [pr, pg] = cheatRates(S, payer);
+  const ownerRate = S.gov === owner.id ? og : or, payerRate = S.gov === payer.id ? pg : pr;
+  if (ownerRate > 0 && S.R() < ownerRate) { cheater = owner; claim = amt + delta; }
+  else if (payerRate > 0 && S.R() < payerRate) { cheater = payer; claim = Math.max(0, amt - delta); }
+  const victim = cheater ? (cheater === owner ? payer : owner) : null;
+  const chProb = cheater ? Math.min(1, c.vigilance * S.mods.catchMult) : c.falseAlarm;
+  const challenged = S.R() < chProb;
+  const isGov = cheater && cheater.id === S.gov;
+  if (cheater) { st.cheatTries++; if (isGov) st.govCheatTries++; }
+  if (challenged && cheater) {
+    st.caught++; if (isGov) st.govCaught++;
+    if (S.log) L(S, cheater.id, cheater.name + ' was caught cheating at ' + tileLabel(payer.pos) + ' and is fined');
+    // true amount settles, cheater pays fine to victim
+    if (!pay(S, payer, amt, owner)) return;
+    const fine = Math.round(delta * (isGov ? c.govFineMult : c.fineMult) * S.mods.fineMult * perk(S, cheater, 'fineMult', 1));
+    const cr = cheater;
+    pay(S, cr, fine, victim);
+    st.cheatNet[cr.cls] -= (fine);     // fines are net loss (the cheat gain was refunded)
+    if (isGov && S.gov === cr.id) giveStrike(S);
+    return;
+  }
+  if (challenged && !cheater) {            // false accusation: challenger pays the accused
+    const accuser = S.R() < 0.5 ? payer : owner;   // either side may mis-challenge
+    const accused = accuser === payer ? owner : payer;
+    if (S.log) L(S, accuser.id, accuser.name + ' wrongly accuses ' + accused.name + ' and pays a $' + c.falseFine + ' penalty');
+    if (!pay(S, payer, amt, owner)) return;
+    pay(S, accuser, c.falseFine, accused);
+    return;
+  }
+  // unchallenged: money moves at the claimed amount
+  if (cheater) { st.cheatNet[cheater.cls] += delta; }
+  pay(S, payer, claim, owner);
+}
+
+// ---- rent settlement when at least one side is human. Hidden information: ownership is public, offices are not, so the only
+// believable overcharge is claiming an office rent on a full set that has none. A payer can also underpay.
+// Every deviation from the true rent can be challenged by the other side; wrong challenges cost the challenger falseFine.
+function settleHuman(S, payer, owner, amt) {
+  const c = S.cfg.cheat, i = payer.pos, t = TILES[i], st = S.stats;
+  payer.ps.rentOut += amt; owner.ps.rentIn += amt;
+  const govFine = (cheater) => (cheater.id === S.gov ? c.govFineMult : c.fineMult);
+  const caught = (cheater, victim, delta) => {
+    const fine = Math.round(delta * govFine(cheater) * S.mods.fineMult);
+    st.caught++; if (cheater.id === S.gov) st.govCaught++;
+    L(S, cheater.id, cheater.name + ' was caught cheating by $' + delta + ' and pays a $' + fine + ' fine to ' + victim.name);
+    pay(S, cheater, fine, victim);
+    if (cheater.id === S.gov && S.gov === cheater.id && !cheater.bankrupt) giveStrike(S);
+  };
+  // 1) the owner states a claim
+  const canOffice = t.t === 'prop' && S.level[i] === 0 && hasSet(S, owner.id, t.g);
+  const officeClaim = canOffice ? Math.max(amt + 5, Math.round(S.cfg.rentTable[i].office * S.mods.rentG[t.g])) : 0;
+  const passClaim = amt + r5(amt * c.inflate);
+  let claim = amt, kind = 'honest';
+  if (owner.human) {
+    const opts = [{ id: 'honest', label: 'Claim the rent: $' + amt }];
+    if (canOffice) opts.push({ id: 'office', label: 'Claim $' + officeClaim + ' (pretend you have an office)', risky: true });
+    if (owner.passes.includes('overcharge')) opts.push({ id: 'pass', label: 'Use your Overcharge card: claim $' + passClaim + ' with no risk' });
+    if (opts.length > 1) {
+      const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. What do you charge?', tile: i, owed: amt, options: opts });
+      if (a === 'office') { claim = officeClaim; kind = 'office'; } else if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
+    }
+  } else {
+    const [or, og] = cheatRates(S, owner), rate = S.gov === owner.id ? og : or;
+    if (amt >= c.passMinAmt && owner.passes.includes('overcharge')) { takePass(owner, 'overcharge'); st.passUsed++; claim = passClaim; kind = 'pass'; }
+    else if (canOffice && rate > 0 && S.R() < rate) { claim = officeClaim; kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; }
+  }
+  // 2) the payer responds: pay, challenge, or underpay
+  let action = 'pay';
+  const lie = claim > amt;
+  if (payer.human) {
+    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
+    const under = Math.max(0, claim - r5(claim * c.inflate));
+    if (claim >= 20) opts.push({ id: 'underpay', label: 'Underpay: hand over only $' + under, risky: true });
+    if (payer.passes.includes('underpay') && claim >= 20) opts.push({ id: 'passunder', label: 'Use your Underpay card: pay only $' + under + ' with no risk' });
+    action = ask(S, { type: 'respond', pid: payer.id, prompt: owner.name + ' claims $' + claim + ' rent for ' + t.name + '.', tile: i, claim, options: opts });
+  } else {
+    const [pr, pg] = cheatRates(S, payer), rate = S.gov === payer.id ? pg : pr;
+    if (claim >= c.passMinAmt && payer.passes.includes('underpay')) action = 'passunder';
+    else {
+      const p = lie && kind !== 'pass' ? Math.min(1, c.vigilance * S.mods.catchMult) : c.falseAlarm;
+      if (S.R() < p) action = 'challenge';
+      else if (rate > 0 && claim >= 20 && S.R() < rate) action = 'underpay';
+    }
+  }
+  // 3) resolve
+  if (action === 'challenge') {
+    st.challenges = (st.challenges || 0) + 1;
+    if (lie && kind !== 'pass') {
+      L(S, payer.id, payer.name + ' challenges ' + owner.name + ': the office claim was a lie (true rent $' + amt + ')');
+      if (!pay(S, payer, amt, owner)) return;
+      caught(owner, payer, claim - amt);
+    } else {
+      L(S, payer.id, payer.name + ' challenges ' + owner.name + ' wrongly: the claim of $' + claim + ' stood');
+      if (!pay(S, payer, claim, owner)) return;
+      pay(S, payer, c.falseFine, owner);
+    }
+    return;
+  }
+  if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
+  if (action === 'passunder') { takePass(payer, 'underpay'); st.passUsed++; }
+  const paid = Math.max(0, claim - r5(claim * c.inflate));
+  if (action === 'underpay') st.cheatTries++;
+  // underpaid: the owner may challenge
+  const short = amt - paid;
+  if (action === 'underpay' && short > 0) {
+    let go;
+    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }] }) === 'challenge';
+    else go = S.R() < Math.min(1, c.vigilance * S.mods.catchMult);
+    if (go) { L(S, owner.id, owner.name + ' challenges ' + payer.name + ' for underpaying'); if (!pay(S, payer, amt, owner)) return; caught(payer, owner, short); return; }
+  }
+  L(S, payer.id, payer.name + ' pays ' + owner.name + ' only $' + paid + ' at ' + t.name);
+  pay(S, payer, paid, owner);
+}
+
+function collectTax(S, payer, mult = 1) {
+  if (S.gov < 0 || payer.id === S.gov || payer.bankrupt) return;
+  const base = Math.round(S.cfg.tax[payer.cls] * S.mods.taxMult * mult);
+  if (base <= 0) return;
+  if (payer.passes.includes('taxDodge') && takePass(payer, 'taxDodge')) { S.stats.passUsed++; S.stats.passNet[payer.cls] += base; return; }
+  const gp = S.players[S.gov];
+  if (gp.passes.includes('taxSkim') && takePass(gp, 'taxSkim')) { S.stats.passUsed++; S.stats.passNet[gp.cls] += base; S.stats.taxIncome += 2 * base; pay(S, payer, 2 * base, gp); return; }
+  S.stats.taxIncome += base; payer.ps.taxPaid += base; gp.ps.taxIn += base;
+  L(S, payer.id, payer.name + ' pays $' + base + ' tax to the government');
+  settleTax(S, payer, S.players[S.gov], base);
+}
+function settleTax(S, payer, gov, amt) {
+  const c = S.cfg.cheat, st = S.stats;
+  const [, og] = cheatRates(S, gov);
+  if (og > 0 && !S.cfg.noTaxCheat && S.R() < og) {
+    const delta = amt;                       // an over-taxing government doubles the tax claim
+    st.cheatTries++; st.govCheatTries++;
+    if (S.R() < Math.min(1, c.vigilance * S.mods.catchMult)) {
+      st.caught++; st.govCaught++;
+      pay(S, payer, amt, gov);
+      const fine = Math.round(delta * c.govFineMult * S.mods.fineMult);
+      pay(S, gov, fine, payer); st.cheatNet[gov.cls] -= fine;
+      giveStrike(S);
+      return;
+    }
+    st.cheatNet[gov.cls] += delta;
+    pay(S, payer, amt + delta, gov); return;
+  }
+  pay(S, payer, amt, gov);
+}
+
+// ---------------------------------------------------------------- cards (EV~0 placeholders until real card text exists)
+const KARMA = [{ m: 100 }, { m: 50 }, { m: 150 }, { m: -100 }, { m: -50 }, { m: -150 }, { adv: 0 }, { prison: 1 }, { each: 20 }, { each: -20 }, { back: 3 }, { m: 60 }];
+const POLICYCARDS = [{ m: 60 }, { m: -60 }, { toGov: 40 }, { m: 40 }, { adv: TILE_JUDGE }, { m: -30 }, { m: 80 }, { toGov: 60 }, { m: -80 }, { m: 30 }];
+const CHEATCARDS = [{ pass: 'overcharge' }, { pass: 'overcharge' }, { pass: 'underpay' }, { pass: 'underpay' }, { pass: 'taxDodge' }, { pass: 'taxSkim' }];
+
+const DECK_NAME = { karma: 'Karma', policy: 'Policy', cheat: 'Cheat' };
+function cardText(card) {
+  if (card.pass) return { overcharge: 'Overcharge card: next time you collect rent you may claim extra with no risk', underpay: 'Underpay card: next time you owe rent you may pay less with no risk', taxDodge: 'Tax Dodge card: your next rent tax is waived', taxSkim: 'Tax Skim card: as government, your next tax collection is doubled' }[card.pass];
+  if (card.m) return card.m > 0 ? 'Collect $' + card.m : 'Pay $' + (-card.m);
+  if (card.toGov !== undefined) return 'Pay $' + card.toGov + ' to the government';
+  if (card.each !== undefined) return card.each > 0 ? 'Collect $' + card.each + ' from every player' : 'Pay $' + (-card.each) + ' to every player';
+  if (card.adv !== undefined) return card.adv === TILE_JUDGE ? 'Advance to the Judge' : 'Advance to Double Down';
+  if (card.prison) return 'Go to Prison';
+  if (card.back) return 'Go back ' + card.back + ' spaces';
+  return 'Gamble';
+}
+function drawCard(S, p, deck, kind) {
+  const card = sample(S, deck);
+  if (S.log) L(S, p.id, p.name + ' draws a ' + DECK_NAME[kind] + ' card: ' + cardText(card));
+  if (card.pass) { if (p.passes.length < 2) p.passes.push(card.pass); S.stats.passDrawn++; return; }
+  if (card.m) { if (card.m > 0) p.cash += card.m; else pay(S, p, -card.m, null); }
+  else if (card.toGov !== undefined) pay(S, p, card.toGov, S.gov >= 0 && S.gov !== p.id ? S.players[S.gov] : null);
+  else if (card.each !== undefined) { for (const q of alive(S)) if (q !== p) { if (card.each > 0) pay(S, q, card.each, p); else pay(S, p, -card.each, q); if (S.over || p.bankrupt) return; } }
+  else if (card.adv !== undefined) { moveTo(S, p, card.adv); }
+  else if (card.prison) goToPrison(S, p);
+  else if (card.back) { p.pos = (p.pos + 40 - card.back) % 40; land(S, p); }
+  else if (card.gamble) { const [g, r, l] = card.gamble; if (g * (1 - r) - l * r >= -5) { if (S.R() < r) pay(S, p, l, null); else p.cash += g; } }
+}
+
+// ---------------------------------------------------------------- movement / landing
+function lapBonus(S, p) { return Math.round((S.cfg.lap[p.cls] + S.mods.lapAdd[p.cls]) * S.mods.lapMult); }
+function moveTo(S, p, target) { const steps = (target - p.pos + 40) % 40; move(S, p, steps === 0 ? 40 : steps); }
+function move(S, p, steps) {
+  const np = (p.pos + steps) % 40;
+  const lapped = np < p.pos || steps >= 40;
+  if (lapped) { p.cash += lapBonus(S, p); S.stats.lapPaid[p.cls] += lapBonus(S, p); L(S, p.id, p.name + ' passes Double Down and collects a $' + lapBonus(S, p) + ' lap bonus'); }
+  p.pos = np;
+  if (lapped && np !== 0 && S.cfg.passClaims && S.gov < 0) becomeGov(S, p);
+  land(S, p);
+}
+function goToPrison(S, p) { L(S, p.id, p.name + ' goes to Prison'); p.pos = TILE_PRISON; p.prison = 3; p.doubles = 0; }
+
+function buyDecision(S, p, price) {
+  price = Math.round(price * perk(S, p, 'priceMult', 1));
+  const taxTo = (S.gov >= 0 && S.gov !== p.id) ? S.cfg.tax[p.cls] * S.mods.taxMult * S.cfg.purchaseTaxMult : 0;
+  return p.cash - price - taxTo >= S.cfg.buyReserve;
+}
+function buy(S, p, i) {
+  const price = Math.round(TILES[i].price * S.mods.priceMult * perk(S, p, 'priceMult', 1));
+  pay(S, p, price, null); if (p.bankrupt) return;
+  S.owner[i] = p.id; S.level[i] = 0; p.ps.bought++;
+  L(S, p.id, p.name + ' buys ' + TILES[i].name + ' for $' + price);
+  collectTax(S, p, S.cfg.purchaseTaxMult);
+}
+
+const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', gotoprison: 'Go to Prison', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
+const tileLabel = (i) => TILES[i].name && TILES[i].t !== 'start' ? TILES[i].name : TILE_LABEL[TILES[i].t];
+function strikeOrNot(S, p) {
+  if (p.human) {
+    const g = S.players[S.gov];
+    if (ask(S, { type: 'strike', pid: p.id, prompt: 'Give ' + g.name + ' (government) a strike? They have ' + S.strikes + '/' + S.cfg.strikeLimit[g.cls] + '.', options: [{ id: 'yes', label: 'Give a strike' }, { id: 'no', label: 'Not now' }] }) === 'yes') giveStrike(S);
+  } else giveStrike(S);
+}
+function land(S, p) {
+  if (S.over || p.bankrupt) return;
+  const t = TILES[p.pos], c = S.cfg;
+  if (S.log) L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos));
+  switch (t.t) {
+    case 'start':
+      if (S.gov < 0) becomeGov(S, p); else if (S.gov !== p.id) strikeOrNot(S, p);
+      break;
+    case 'judge':
+      if (S.gov < 0 && c.judgeClaims) becomeGov(S, p);
+      else if (S.gov >= 0 && S.gov !== p.id) strikeOrNot(S, p);
+      break;
+    case 'prop': case 'fact': {
+      const o = S.owner[p.pos];
+      if (o < 0) {
+        const price = Math.round(t.price * S.mods.priceMult * perk(S, p, 'priceMult', 1));
+        if (p.human) {
+          if (p.cash >= price && ask(S, { type: 'buy', pid: p.id, prompt: 'Buy ' + t.name + ' for $' + price + '?', tile: p.pos, price, options: [{ id: 'buy', label: 'Buy for $' + price }, { id: 'skip', label: 'Skip' }] }) === 'buy') buy(S, p, p.pos);
+        } else if (buyDecision(S, p, Math.round(t.price * S.mods.priceMult))) buy(S, p, p.pos);
+      }
+      else if (o !== p.id && !S.players[o].bankrupt) {
+        const owner = S.players[o];
+        if (p.human || owner.human) settleHuman(S, p, owner, rentOf(S, p.pos)); else settle(S, p, owner, rentOf(S, p.pos), 'rent');
+        if (!p.bankrupt) collectTax(S, p);
+      }
+      break;
+    }
+    case 'taxpct': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(p.cash * t.pct * S.mods.incomeTaxMult), null); break;
+    case 'taxflat': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(t.amt * S.mods.incomeTaxMult), null); break;
+    case 'karma': drawCard(S, p, KARMA, 'karma'); break;
+    case 'policy': drawCard(S, p, POLICYCARDS, 'policy'); break;
+    case 'cheat': drawCard(S, p, CHEATCARDS, 'cheat'); break;
+    case 'gotoprison': goToPrison(S, p); break;
+  }
+}
+
+// ---------------------------------------------------------------- turn logic (bot)
+function tryBuyout(S, p) {
+  const c = S.cfg; if (c.tradeMult == null) return;
+  const tm = perk(S, p, 'buyout', c.tradeMult);
+  for (let g = 0; g < 8; g++) {
+    const tiles = GROUP_TILES[g];
+    const mine = tiles.filter((i) => S.owner[i] === p.id);
+    if (mine.length !== tiles.length - 1) continue;
+    const gap = tiles.find((i) => S.owner[i] !== p.id);
+    const q = S.owner[gap]; if (q < 0 || S.players[q].bankrupt || S.level[gap] > 0) continue;
+    const offer = Math.round(TILES[gap].price * tm);
+    if (p.cash - offer < c.buyReserve) continue;
+    if (S.players[q].human && ask(S, { type: 'sell', pid: q, prompt: p.name + ' offers $' + offer + ' for ' + TILES[gap].name + ' (list price $' + TILES[gap].price + ') to complete a set.', tile: gap, options: [{ id: 'accept', label: 'Sell for $' + offer }, { id: 'decline', label: 'Decline' }] }) !== 'accept') continue;
+    L(S, p.id, p.name + ' buys ' + TILES[gap].name + ' from ' + S.players[q].name + ' for $' + offer);
+    p.cash -= offer; S.players[q].cash += offer; S.owner[gap] = p.id; S.stats.trades++; p.ps.trades++; return;
+  }
+}
+function tryBuild(S, p) {
+  if (S.gov === p.id) return;                   // government cannot build offices
+  const c = S.cfg;
+  for (let guard = 0; guard < 6; guard++) {
+    let built = false;
+    for (let g = 0; g < 8; g++) {
+      if (!hasSet(S, p.id, g)) continue;
+      const tiles = GROUP_TILES[g];
+      const minL = Math.min(...tiles.map((i) => S.level[i]));
+      if (minL >= c.maxOffice) continue;
+      const i = tiles.find((x) => S.level[x] === minL);
+      const cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult * perk(S, p, 'officeCost', 1));
+      const taxTo = (S.gov >= 0) ? c.tax[p.cls] * S.mods.taxMult * c.purchaseTaxMult : 0;
+      if (p.cash - cost - taxTo < c.officeReserve) continue;
+      pay(S, p, cost, null); S.level[i]++; collectTax(S, p, c.purchaseTaxMult); built = true; S.stats.offices++; p.ps.offices++;
+      if (p.bankrupt) return;
+    }
+    if (!built) break;
+  }
+}
+const roll = (S) => { const a = 1 + Math.floor(S.R() * 6), b = 1 + Math.floor(S.R() * 6); return [a + b, a === b]; };
+
+function turnHuman(S, p) {
+  const c = S.cfg;
+  for (let guard = 0; guard < 40; guard++) {
+    const opts = [];
+    if (S.gov !== p.id) {
+      for (let g = 0; g < 8; g++) if (hasSet(S, p.id, g)) for (const i of GROUP_TILES[g]) if (S.level[i] < c.maxOffice) {
+        const cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult);
+        if (p.cash >= cost) opts.push({ id: 'build:' + i, label: 'Open an office on ' + TILES[i].name + ' ($' + cost + ')', tile: i });
+      }
+    }
+    if (c.tradeMult != null) for (let g = 0; g < 8; g++) {
+      const tiles = GROUP_TILES[g];
+      if (tiles.filter((i) => S.owner[i] === p.id).length !== tiles.length - 1) continue;
+      const gap = tiles.find((i) => S.owner[i] !== p.id), q = S.owner[gap];
+      if (q < 0 || S.players[q].bankrupt || S.level[gap] > 0) continue;
+      const offer = Math.round(TILES[gap].price * c.tradeMult);
+      if (p.cash >= offer) opts.push({ id: 'buyout:' + gap, label: 'Offer $' + offer + ' to ' + S.players[q].name + ' for ' + TILES[gap].name + ' (completes your set)', tile: gap });
+    }
+    const fine = Math.round(c.prisonFine * S.mods.prisonMult);
+    if (p.prison > 0) { opts.push({ id: 'payout', label: 'Pay $' + fine + ' to leave Prison' }); opts.push({ id: 'roll', label: 'Roll for doubles to leave Prison (' + p.prison + ' tries left)' }); }
+    else opts.push({ id: 'roll', label: 'Roll the dice' });
+    const a = ask(S, { type: 'turn', pid: p.id, prompt: p.name + ', your turn.', options: opts });
+    if (a === 'roll') break;
+    if (a === 'payout') { L(S, p.id, p.name + ' pays $' + fine + ' to leave Prison'); pay(S, p, fine, null); if (p.bankrupt) return; p.prison = 0; continue; }
+    if (a.startsWith('build:')) {
+      const i = +a.slice(6), g = TILES[i].g, cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult);
+      pay(S, p, cost, null); S.level[i]++; S.stats.offices++; p.ps.offices++; L(S, p.id, 'You open an office on ' + TILES[i].name + ' (hidden from the others)', true);
+      if (p.bankrupt) return; continue;
+    }
+    if (a.startsWith('buyout:')) {
+      const gap = +a.slice(7), q = S.owner[gap], offer = Math.round(TILES[gap].price * c.tradeMult);
+      if (S.players[q].human && ask(S, { type: 'sell', pid: q, prompt: p.name + ' offers $' + offer + ' for ' + TILES[gap].name + ' (list price $' + TILES[gap].price + ') to complete a set.', tile: gap, options: [{ id: 'accept', label: 'Sell for $' + offer }, { id: 'decline', label: 'Decline' }] }) !== 'accept') { L(S, q, S.players[q].name + ' declines the offer'); continue; }
+      L(S, p.id, p.name + ' buys ' + TILES[gap].name + ' from ' + S.players[q].name + ' for $' + offer);
+      p.cash -= offer; S.players[q].cash += offer; S.owner[gap] = p.id; S.stats.trades++; p.ps.trades++;
+    }
+  }
+  let doublesInRow = 0;
+  for (;;) {
+    if (S.over || p.bankrupt) return;
+    const [total, dbl] = roll(S);
+    L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
+    if (p.prison > 0) {
+      const fine = Math.round(c.prisonFine * S.mods.prisonMult);
+      if (dbl) { p.prison = 0; move(S, p, total); return; }
+      p.prison--;
+      if (p.prison === 0) { L(S, p.id, p.name + ' serves the sentence and pays $' + fine); pay(S, p, fine, null); if (!p.bankrupt) move(S, p, total); }
+      return;
+    }
+    if (dbl) { doublesInRow++; if (doublesInRow === 3) { goToPrison(S, p); return; } }
+    move(S, p, total);
+    if (S.over || p.bankrupt || p.prison > 0 || !dbl) return;
+    ask(S, { type: 'again', pid: p.id, prompt: 'Doubles! Roll again.', options: [{ id: 'roll', label: 'Roll again' }] });
+  }
+}
+
+function tryBribe(S, p) {                       // class perk: pay the bank to wipe a strike off your own government
+  const cost = perk(S, p, 'bribe', 0);
+  if (!cost || S.gov !== p.id || S.strikes < 1) return;
+  if (S.strikes >= S.cfg.strikeLimit[p.cls] - 1 && p.cash > cost + 300) { p.cash -= cost; S.strikes--; S.stats.bribes++; p.ps.bribes++; }
+}
+function turn(S, p) {
+  if (p.human) return turnHuman(S, p);
+  tryBribe(S, p); tryBuyout(S, p); tryBuild(S, p);
+  let doublesInRow = 0;
+  for (;;) {
+    if (S.over || p.bankrupt) return;
+    const [total, dbl] = roll(S);
+    if (S.log) L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
+    if (p.prison > 0) {
+      const fine = Math.round(S.cfg.prisonFine * S.mods.prisonMult);
+      if (dbl) { p.prison = 0; move(S, p, total); return; }
+      p.prison--;
+      if (p.prison === 0 || p.cash > 300) { p.prison = 0; pay(S, p, fine, null); if (!p.bankrupt) move(S, p, total); }
+      return;
+    }
+    if (dbl) { doublesInRow++; if (doublesInRow === 3) { goToPrison(S, p); return; } }
+    move(S, p, total);
+    if (S.over || p.bankrupt || p.prison > 0 || !dbl) return;
+  }
+}
+
+// ---------------------------------------------------------------- game
+function newStats() {
+  return { bankrupt: [], strikes: 0, govTerms: 0, govEnds: 0, taxIncome: 0, trades: 0, offices: 0, leviesPaid: 0,
+    bribes: 0, passDrawn: 0, passUsed: 0, passNet: { poor: 0, middle: 0, rich: 0 }, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, middle: 0, rich: 0 }, lapPaid: { poor: 0, middle: 0, rich: 0 } };
+}
+function setupGame(cfgIn, classes, seed, meta) {
+  meta = meta || {};
+  const cfg = Object.assign({}, DEFAULT_CFG, cfgIn);
+  if (!cfg.rentTable) cfg.rentTable = makeRentTable(cfg.rentScale, cfg.officeMult[1]);
+  const S = { cfg, R: rng(seed), round: 0, owner: new Array(40).fill(-1), level: new Array(40).fill(0), gov: -1, strikes: 0,
+    mods: newMods(), players: [], stats: newStats(), over: false, answers: [], ai: 0, log: null, nw: { 10: null, 20: null } };
+  classes.forEach((cls, i) => S.players.push({ id: i, name: (meta.names && meta.names[i]) || 'P' + (i + 1), human: !!(meta.humans && meta.humans[i]), cls, cash: cfg.start[cls] + cfg.seatBonus * i, pos: 0, prison: 0, bankrupt: false, passes: [], ps: { bought: 0, offices: 0, trades: 0, bribes: 0, rentIn: 0, rentOut: 0, taxPaid: 0, taxIn: 0 }, govRounds: 0, govCheatRate: cheatRates(S, { cls })[1] }));
+  return S;
+}
+function runLoop(S) {
+  const cfg = S.cfg;
+  if (cfg.startGov) becomeGov(S, S.players[Math.floor(S.R() * S.players.length)]);
+  S.rounds = 0;
+  for (S.round = 1; S.round <= cfg.rounds && !S.over; S.round++) {
+    for (const p of S.players) { if (p.bankrupt || S.over) continue; turn(S, p); }
+    if (S.gov >= 0) S.players[S.gov].govRounds++;
+    S.rounds = S.round;
+    if (S.round === 10 || S.round === 20) S.nw[S.round] = S.players.map((q) => (q.bankrupt ? 0 : netWorth(S, q)));
+  }
+}
+function finishGame(S) {
+  const classes = S.players.map((q) => q.cls), nw = S.nw, rounds = S.rounds;
+  const live = alive(S);
+  const worth = S.players.map((q) => (q.bankrupt ? -1 : netWorth(S, q)));
+  let w = 0; worth.forEach((x, i) => { if (x > worth[w]) w = i; });
+  const sets = GROUP_TILES.filter((ts) => S.owner[ts[0]] >= 0 && ts.every((i) => S.owner[i] === S.owner[ts[0]])).length;
+  return { winner: w, winnerCls: classes[w], earlyEnd: live.length <= 1, rounds, worth, classes, govEnd: S.gov, govEndCls: S.gov >= 0 ? classes[S.gov] : null,
+    govRounds: S.players.map((q) => q.govRounds), nw, sets, ps: S.players.map((q) => ({ ...q.ps, props: S.owner.filter((o) => o === q.id).length, offs: S.level.reduce((a, l, i) => a + (S.owner[i] === q.id ? l : 0), 0) })), stats: S.stats, seatWinner: w };
+}
+function playGame(cfgIn, classes, seed) {
+  const S = setupGame(cfgIn, classes, seed);
+  runLoop(S);
+  return finishGame(S);
+}
+
+// ---------------------------------------------------------------- interactive API (demo)
+// replay(): re-runs the seeded game from the start with the stored human answers. Returns the state at the first
+// point where a human must decide ({S, pending}) or, when the game is over, pending = null and S.result is set.
+function replay(cfgIn, classes, seed, meta, answers) {
+  const S = setupGame(cfgIn, classes, seed, meta);
+  S.answers = answers || []; S.ai = 0; S.log = [];
+  let pending = null;
+  try { runLoop(S); } catch (e) { if (e instanceof NeedInput) pending = e.req; else throw e; }
+  if (!pending) S.result = finishGame(S);
+  return { S, pending };
+}
+
+function makeRentTable(scale = 3, officeMult = 18, step = 5) {
+  const t = {};
+  TILES.forEach((tile, i) => {
+    if (tile.t !== 'prop') return;
+    const raw = (tile.price / 10) * (0.5 + tile.price / 800) * scale;
+    const base = Math.max(step, Math.round(raw / step) * step);
+    t[i] = { base, office: base * officeMult };
+  });
+  return t;
+}
+module.exports = { BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+
+return module.exports; })();
+(function () {
+'use strict';
+const COL = ['#1f9d55', '#18a5b8', '#7b3fbf', '#8a5a2b', '#f08a24', '#d6247f', '#d9302c', '#f2c200'];
+const PCOL = ['#ff7a70', '#58b4ff', '#a6e86a', '#e9d8ff'];
+const CLS_NOTE = { poor: 'pays no rent tax, big lap bonus', middle: 'pays $10 rent tax', rich: 'pays $20 rent tax' };
+const RT = E.makeRentTable();
+const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, middle: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot'];
+
+let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'middle' }, { name: BOTNAMES[2], human: false, cls: 'rich' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
+let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false;
+
+try { const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ G })); } catch (e) {}
+
+/* ---------- setup ---------- */
+function renderSetup() {
+  const rows = setup.rows.slice(0, setup.n);
+  $('root').innerHTML = `<div class="setup"><h1>Double Down</h1>
+  <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on Double Down to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Players</h3>
+      <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+    ${rows.map((r, i) => `<div class="prow"><span class="tok" style="--pc:${PCOL[i]};width:26px;height:26px;font-size:13px;border-width:2px">${i + 1}</span>
+      <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
+      <div class="seg" role="group" aria-label="Player ${i + 1} type"><button data-h="${i}:1" class="${r.human ? 'on' : ''}">Human</button><button data-h="${i}:0" class="${r.human ? '' : 'on'}">Bot</button></div>
+      <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="middle"${r.cls === 'middle' ? ' selected' : ''}>Middle</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
+    <div class="cls"><span><b>Poor</b> starts with $700, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
+    <p class="hint">Humans take turns on this device. When two or more humans play, a screen asks you to pass the device before each private decision.</p>
+    <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
+    <div class="err" id="serr"></div>
+  </div></div>`;
+  document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
+  document.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { readSetup(); const [i, v] = b.dataset.h.split(':'); setup.rows[+i].human = v === '1'; const nm = setup.rows[+i].name; if (!setup.rows[+i].human && /^Player|^P\d/.test(nm)) setup.rows[+i].name = BOTNAMES[+i]; else if (setup.rows[+i].human && /Bot$/.test(nm)) setup.rows[+i].name = 'Player ' + (+i + 1); renderSetup(); });
+  $('go').onclick = () => { readSetup(); const r = setup.rows.slice(0, setup.n); if (!r.some((x) => x.human)) { $('serr').textContent = 'Make at least one player human.'; return; } start(r); };
+  $('rules').onclick = () => { showRules = true; renderModal(); };
+}
+function readSetup() { for (let i = 0; i < setup.n; i++) { const a = $('nm' + i), b = $('cl' + i); if (a) setup.rows[i].name = (a.value.trim() || 'P' + (i + 1)); if (b) setup.rows[i].cls = b.value; } }
+function start(rows) {
+  G = { players: rows.map((r) => ({ ...r })), seed: Math.floor(Math.random() * 1e9), answers: [] };
+  viewer = Math.max(0, G.players.findIndex((p) => p.human)); ackPid = -1; prevLog = 0; err = '';
+  run();
+}
+
+/* ---------- game ---------- */
+function meta() { return { humans: G.players.map((p) => p.human), names: G.players.map((p) => p.name) }; }
+function run() { cur = E.replay(CFG, G.players.map((p) => p.cls), G.seed, meta(), G.answers); render(); }
+function answer(id) {
+  G.answers.push(id);
+  try { run(); err = ''; } catch (e) { G.answers.pop(); err = 'That move was not accepted: ' + e.message; run(); }
+}
+function undo() { if (!G || !G.answers.length) return; G.answers.pop(); prevLog = 1e9; err = ''; run(); }
+const humanCount = () => G.players.filter((p) => p.human).length;
+
+function tileCard(i) {
+  const t = E.TILES[i];
+  if (t.t === 'prop') { const r = RT[i]; return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}</span></div>`; }
+  if (t.t === 'fact') return `<div class="tcard" style="--c:#5b5a52"><b>${esc(t.name)} (resource)</b><span>Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned</span></div>`;
+  return '';
+}
+
+function render() {
+  if (showRules) renderModal();
+  const S = cur.S, pend = cur.pending, over = !pend;
+  if (pend && G.players[pend.pid].human) {
+    if (pend.pid !== viewer) viewer = pend.pid;
+  }
+  const multi = humanCount() > 1;
+  const needCurtain = !!pend && multi && ackPid !== pend.pid;
+  const vis = needCurtain ? -1 : viewer;                       // whose private information may be shown
+  const board = boardHTML(S, over ? -2 : vis);
+  $('root').innerHTML = `<div class="app">
+    <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
+      <button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button><button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
+    <div class="bw">${board}</div>
+    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${govHTML(S)}${playersHTML(S, vis)}${logHTML(S, vis, over)}</div></div>`;
+  $('undo').onclick = undo; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
+  const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
+  document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => answer(b.dataset.o));
+  const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const pa = $('again'); if (pa) pa.onclick = () => { G = null; cur = null; renderSetup(); };
+  prevLog = S.log.length;
+}
+
+function boardHTML(S, vis) {
+  const pos = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
+  let h = '<div class="board" id="board">';
+  const last = S.log.filter((l) => !l.priv).slice(-3);
+  const lastRoll = [...S.log].reverse().find((l) => /rolls \d+/.test(l.m));
+  for (let i = 0; i < 40; i++) {
+    const t = E.TILES[i], [r, c] = pos(i);
+    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
+    const own = S.owner[i] >= 0 ? `<span class="own" style="background:${PCOL[S.owner[i]]}" title="Owner: ${esc(S.players[S.owner[i]].name)}"></span>` : '';
+    const hq = (S.level[i] > 0 && (S.owner[i] === vis || vis === -2)) ? '<span class="hq">HQ</span>' : '';
+    let inner = '', cls = 'tile', title = '';
+    if (t.t === 'prop') { inner = `<div class="band" ${t.brand.length >= 10 ? 'style="font-size:.95cqw"' : ''}>${esc(t.brand)}</div><div class="st">${esc(t.state)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.brand} ${t.state}: price ${money(t.price)}, rent ${money(RT[i].base)}, set ${money(RT[i].base * 2)}, office ${money(RT[i].office)}`; }
+    else if (t.t === 'fact') { cls += ' fact'; inner = `<div class="band">RESOURCE</div><div class="st">${esc(t.name)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.name}: rent $75/$150/$300/$600 for 1-4 owned`; }
+    else if (t.t === 'start') { cls += ' corner'; inner = 'DOUBLE DOWN<small>government seat · lap bonus</small>'; title = 'Land here to become the government, or to strike the current one.'; }
+    else if (t.t === 'prison') { cls += ' corner'; inner = 'PRISON<small>just visiting</small>'; }
+    else if (t.t === 'judge') { cls += ' corner'; inner = 'JUDGE<small>strike the government</small>'; title = 'Land here to strike the current government.'; }
+    else if (t.t === 'gotoprison') { cls += ' corner'; inner = 'GO TO PRISON'; }
+    else if (t.t === 'karma') { cls += ' deck karma'; inner = 'KARMA'; }
+    else if (t.t === 'policy') { cls += ' deck policy'; inner = 'POLICY'; }
+    else if (t.t === 'cheat') { cls += ' deck cheat'; inner = 'CHEAT<small>free cheat card</small>'; }
+    else if (t.t === 'taxpct') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">10% of cash</small>'; }
+    else if (t.t === 'taxflat') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">$75</small>'; }
+    h += `<div class="${cls}" style="grid-area:${r}/${c};--c:${t.t === 'prop' ? COL[t.g] : '#444'}" ${title ? `title="${esc(title)}"` : ''}>${inner}${own}${hq}<div class="toks">${toks}</div></div>`;
+  }
+  const gov = S.gov >= 0 ? S.players[S.gov] : null;
+  h += `<div class="center"><div class="logo">Double<br>Down</div>
+    <div class="round">Round ${Math.min(S.round, S.cfg.rounds)} of ${S.cfg.rounds}</div>
+    <div class="recent">${last.map((l) => `<div>${esc(l.m)}</div>`).join('')}</div>
+    <div class="govchip">${gov ? 'Government: ' + esc(gov.name) : 'Government seat vacant'}</div></div></div>`;
+  return h;
+}
+
+function decideHTML(S, p) {
+  const pl = S.players[p.pid];
+  let ctx = '', hint = '';
+  if (p.tile !== undefined) ctx = tileCard(p.tile);
+  if (p.type === 'claim') hint = `Offices are hidden. ${S.level[p.tile] > 0 ? 'You do have an office here, so the high rent would be honest.' : 'You have no office here. Claiming office rent is a bluff: if they challenge, you pay back the difference plus double the difference as a fine.'}`;
+  if (p.type === 'respond') hint = 'You cannot see offices. Compare the claim with the rent table above: an office claim on a full set is the one you can doubt. A wrong challenge costs you $100, paid to the owner. Underpaying is a bluff the owner can challenge.';
+  if (p.type === 'audit') hint = 'A wrong challenge costs you $100, paid to the other player.';
+  if (p.type === 'turn') hint = 'Roll when you are ready. Offices are hidden from the other players until you are challenged.';
+  const opts = p.options;
+  const roll = opts.find((o) => o.id === 'roll');
+  const rest = opts.filter((o) => o !== roll);
+  const btn = (o, k, main) => `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
+  let k = 0;
+  return `<div class="card decide"><div class="row" style="justify-content:space-between"><span class="pill" style="border-color:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="color:var(--mute)">Cash ${money(pl.cash)}</span></div>
+    <div class="prompt" style="margin-top:8px">${esc(p.prompt)}</div>${ctx}
+    <div class="opts">${rest.map((o) => btn(o, ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
+    ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
+}
+function curtainHTML(p) {
+  return `<div class="card decide curtain"><h2>Pass the device</h2><p>${esc(cur.S.players[p.pid].name)} has a private decision. Everyone else look away.</p><button class="btn gold" id="curtainBtn">I am ${esc(cur.S.players[p.pid].name)}</button></div>`;
+}
+function endHTML(S) {
+  const R = S.result, order = S.players.map((p, i) => ({ p, w: R.worth[i] })).sort((a, b) => b.w - a.w);
+  const w = S.players[R.winner];
+  return `<div class="card decide end"><h3>Game over</h3><div class="prompt">${esc(w.name)} wins${R.earlyEnd ? ' as the last player standing' : ' on net worth after ' + R.rounds + ' rounds'}.</div>
+   <table><tr><th>Player</th><th>Class</th><th class="r">Net worth</th></tr>${order.map((o) => `<tr><td>${esc(o.p.name)}</td><td>${o.p.cls}</td><td class="r num">${o.w < 0 ? 'bankrupt' : money(o.w)}</td></tr>`).join('')}</table>
+   <div class="hint">Cheats caught: ${S.stats.caught}. Strikes given: ${S.stats.strikes}. Tax collected: ${money(S.stats.taxIncome)}. Offices are now revealed on the board.</div>
+   <div class="opts"><button class="opt main" id="again"><span>Play again</span></button></div></div>`;
+}
+function govHTML(S) {
+  const g = S.gov >= 0 ? S.players[S.gov] : null;
+  if (!g) return `<div class="card"><h3>Government</h3><div>Seat vacant. Land on Double Down to take it.</div>${S.policyLabel ? `<div class="hint">Caretaker policy in force: ${esc(S.policyLabel)}</div>` : ''}</div>`;
+  const lim = S.cfg.strikeLimit[g.cls];
+  return `<div class="card"><h3>Government</h3><div class="row" style="justify-content:space-between"><b>${esc(g.name)}</b><span class="pips" title="Strikes">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span></div>
+   <div class="hint" style="margin-top:4px">Policy: ${esc(S.policyLabel || 'none')}<br>Tax collected this game: <span class="num">${money(S.stats.taxIncome)}</span>. Landing on Double Down or the Judge can add a strike. ${lim} strikes remove ${esc(g.name)}.</div></div>`;
+}
+function playersHTML(S, vis) {
+  return `<div class="card"><h3>Players</h3>${S.players.map((p) => {
+    const props = S.owner.reduce((a, o) => a + (o === p.id ? 1 : 0), 0);
+    return `<div class="pl ${p.bankrupt ? 'out' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill gov">GOV</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
+      <span class="meta"><span>${props} propert${props === 1 ? 'y' : 'ies'}</span>${p.prison > 0 ? '<span>in prison</span>' : ''}<span>${p.human ? 'human' : 'bot'}</span>${p.passes.length ? `<span>${p.passes.length} cheat card${p.passes.length > 1 ? 's' : ''}</span>` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+function logHTML(S, vis, over) {
+  const items = S.log.map((l, i) => ({ l, i })).filter((x) => !x.l.priv || x.l.p === vis || over);
+  return `<div class="card"><h3>What happened</h3><div class="log" id="log">${items.slice(-80).map((x) => `<div class="${x.l.priv ? 'priv' : x.i >= prevLog ? 'new' : ''}"><b>R${x.l.r}</b><span>${esc(x.l.m)}</span></div>`).join('')}</div></div>`;
+}
+
+/* ---------- rulebook ---------- */
+function renderModal() {
+  let m = $('modal'); if (m) m.remove();
+  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td><td class="r">${money(RT[i].base)}</td><td class="r">${money(RT[i].base * 2)}</td><td class="r">${money(E.OFFICE_COST[t.g] * 3)}</td><td class="r">${money(RT[i].office)}</td></tr>`); });
+  const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
+  d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
+  <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
+  <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent.</li></ul>
+  <h3>Government</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw two policies and apply one. You cannot open offices while in office.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. When the seat empties a caretaker policy is drawn at random.</li></ul>
+  <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
+  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$700</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
+  <p class="hint">Each seat after the first starts with $60 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
+  <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
+  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;
+  document.body.appendChild(d);
+  $('close').onclick = () => { showRules = false; d.remove(); };
+  d.addEventListener('click', (e) => { if (e.target === d) { showRules = false; d.remove(); } });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('modal')) { showRules = false; $('modal').remove(); return; }
+  if (!G || !cur || $('modal') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const n = +e.key; if (n >= 1 && n <= 9) { const b = document.querySelectorAll('.decide [data-o]')[n - 1]; if (b) b.click(); }
+});
+
+renderSetup();
+const hot = window.claude && window.claude.hot;
+const boot = (d) => { try { if (d && d.G) { G = d.G; run(); } } catch (e) { G = null; renderSetup(); } };
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

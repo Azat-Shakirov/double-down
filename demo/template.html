@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Down</title>
+<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. Players buy brand-and-state properties, take the government seat on the Start tile, collect rent tax, and can bluff about hidden offices or underpay rent. Hot-seat for 1 to 4 humans with bots, black and yellow board, rulebook and undo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: black-and-yellow board on the left, one decision card plus ledger on the right. */
+:root {
+  --ink: #0f0f0f; --panel: #1a1a18; --line: #34332e; --text: #f4f1e6; --mute: #a29f92; --gold: #ffcc00;
+  --good: #7bd88f; --bad: #ff6b5e; --warn: #ffab3d;
+  --display: 'Alfa Slab One', 'Rockwell', 'Georgia', serif; --body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.4; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-weight: 400; font-family: var(--display); }
+.num { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 18px 16px 40px; align-items: start; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbar .brand { font-family: var(--display); font-size: 26px; color: var(--gold); letter-spacing: .5px; }
+.topbar .sp { flex: 1; }
+.btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.btn:hover { border-color: var(--gold); }
+.btn.gold { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+.btn.gold:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .4; cursor: default; }
+</style>
+<div id="root"></div>
+
+<style>
+/* board */
+.board { position: relative; aspect-ratio: 1; width: 100%; max-width: 780px; margin: 0 auto; container-type: inline-size; display: grid;
+  grid-template-columns: 1.5fr repeat(9, 1fr) 1.5fr; grid-template-rows: 1.5fr repeat(9, 1fr) 1.5fr; gap: .25cqw; background: #000; border: .5cqw solid #000; border-radius: 1cqw; }
+.tile { position: relative; background: #0b0b0b; color: #fff; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: .15cqw solid #262622; }
+.tile .band { background: var(--c, #444); color: #fff; font-weight: 700; font-size: 1.15cqw; line-height: 1.1; padding: .45cqw .3cqw; text-align: center; text-shadow: 0 1px 1px rgba(0,0,0,.45); }
+.tile .st { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.2cqw; line-height: 1.1; padding: 0 .3cqw; font-weight: 500; }
+.tile .pr { text-align: center; font-size: 1.1cqw; color: var(--mute); padding-bottom: .5cqw; }
+.tile .own { position: absolute; top: 0; right: 0; width: 1.5cqw; height: 1.5cqw; border-radius: 0 0 0 100%; }
+.tile .hq { position: absolute; left: .3cqw; bottom: .3cqw; font-size: 1cqw; font-weight: 700; color: #111; background: var(--gold); padding: 0 .35cqw; border-radius: .3cqw; }
+.tile .toks { position: absolute; inset: auto 0 .2cqw 0; display: flex; justify-content: center; gap: .2cqw; flex-wrap: wrap; z-index: 2; }
+.tok { width: 2.3cqw; height: 2.3cqw; border-radius: 50%; background: var(--pc); border: .2cqw solid #fff; color: #111; font-size: 1.3cqw; font-weight: 700; display: grid; place-items: center; box-shadow: 0 .2cqw .5cqw rgba(0,0,0,.6); }
+.tile.corner { background: var(--gold); color: #111; align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.5cqw; line-height: 1.05; padding: .5cqw; }
+.tile.corner small { font-family: var(--body); font-weight: 700; font-size: 1cqw; margin-top: .3cqw; }
+.tile.deck { align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.35cqw; }
+.tile.deck small { font-family: var(--body); font-weight: 500; font-size: .95cqw; color: rgba(0,0,0,.7); }
+.tile.karma { background: #2f9e44; } .tile.policy { background: #ffcc00; color: #111; } .tile.cheat { background: #f08a24; color: #111; }
+.tile.tax { background: #c62828; }
+.tile.fact .band { background: #5b5a52; }
+.tile.fact .st { font-size: 1.3cqw; }
+.center { grid-area: 2 / 2 / 11 / 11; background: radial-gradient(circle at 50% 40%, #1c1b17, #0b0b0a 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3cqw; gap: 1.2cqw; }
+.center .logo { font-family: var(--display); font-size: 7cqw; line-height: .95; color: var(--gold); transform: rotate(-4deg); text-shadow: .5cqw .5cqw 0 #000; }
+.center .round { font-size: 1.7cqw; letter-spacing: .25cqw; text-transform: uppercase; color: var(--mute); }
+.center .recent { width: 78%; font-size: 1.55cqw; line-height: 1.35; color: var(--text); min-height: 8cqw; display: flex; flex-direction: column; gap: .5cqw; }
+.center .recent div { opacity: .6; } .center .recent div:last-child { opacity: 1; font-weight: 700; }
+.center .govchip { font-size: 1.5cqw; background: #111; border: .15cqw solid var(--gold); color: var(--gold); border-radius: 99px; padding: .5cqw 1.6cqw; }
+</style>
+<style>
+/* side column */
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card h3 { font-size: 16px; margin-bottom: 8px; color: var(--gold); }
+.decide { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.decide .prompt { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.opt { text-align: left; background: #232320; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; }
+.opt:hover { border-color: var(--gold); }
+.opt kbd { font-family: var(--body); font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.opt.main { background: var(--gold); color: #111; font-weight: 700; border-color: var(--gold); }
+.opt.main kbd { color: #333; border-color: #333; }
+.opt.risky { border-color: var(--warn); } .opt.risky kbd { color: var(--warn); border-color: var(--warn); }
+.tcard { border-left: 6px solid var(--c); background: #111; border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.tcard span { color: var(--mute); }
+.hint { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.pl { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.pl:first-of-type { border-top: 0; }
+.pl .dot { width: 26px; height: 26px; border-radius: 50%; background: var(--pc); color: #111; font-weight: 700; display: grid; place-items: center; }
+.pl .nm { font-weight: 700; } .pl .meta { grid-column: 2 / 4; font-size: 12.5px; color: var(--mute); display: flex; gap: 6px; flex-wrap: wrap; }
+.pl.out { opacity: .45; }
+.pill { font-size: 11.5px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; color: var(--text); }
+.pill.gov { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+.pill.poor { border-color: #6cc3ff; } .pill.middle { border-color: #b7a6ff; } .pill.rich { border-color: #ffd27a; }
+.pips { display: inline-flex; gap: 5px; vertical-align: middle; } .pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bad); } .pips i.on { background: var(--bad); }
+.log { max-height: 300px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.log div { display: flex; gap: 8px; } .log b { color: var(--mute); font-weight: 500; min-width: 28px; font-size: 11.5px; padding-top: 1px; }
+.log .new { color: var(--gold); }
+.log .priv { color: var(--warn); }
+.curtain { text-align: center; padding: 18px 8px; } .curtain h2 { font-size: 22px; color: var(--gold); margin-bottom: 6px; }
+.err { color: var(--bad); font-size: 13px; margin-top: 8px; }
+.end table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; } .end td.r, .end th.r { text-align: right; }
+</style>
+<style>
+/* setup + rulebook */
+.setup { max-width: 640px; margin: 28px auto; padding: 0 16px; }
+.setup h1 { font-size: 54px; color: var(--gold); transform: rotate(-2deg); margin-bottom: 4px; text-shadow: 3px 3px 0 #000; }
+.setup .tag { color: var(--mute); margin-bottom: 18px; max-width: 52ch; }
+.setup .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.setup .seg button { background: var(--panel); border: 0; padding: 7px 14px; } .setup .seg button.on { background: var(--gold); color: #111; font-weight: 700; }
+.setup .prow { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.setup input[type=text], .setup select { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; }
+.cls b { color: var(--text); }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: start center; overflow: auto; padding: 24px 12px; z-index: 20; }
+.modal .sheet { background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; max-width: 760px; width: 100%; padding: 20px 22px; }
+.modal h2 { font-size: 26px; color: var(--gold); margin-bottom: 6px; } .modal h3 { font-size: 17px; color: var(--gold); margin: 18px 0 6px; }
+.modal p, .modal li { max-width: 68ch; } .modal ul { padding-left: 20px; margin: 6px 0; }
+.modal table { width: 100%; border-collapse: collapse; font-size: 13.5px; display: block; overflow-x: auto; } .modal th, .modal td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; } .modal td.r, .modal th.r { text-align: right; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+</style>
+<script>
+const E = /*ENGINE*/;
+(function () {
+'use strict';
+const COL = ['#1f9d55', '#18a5b8', '#7b3fbf', '#8a5a2b', '#f08a24', '#d6247f', '#d9302c', '#f2c200'];
+const PCOL = ['#ff7a70', '#58b4ff', '#a6e86a', '#e9d8ff'];
+const CLS_NOTE = { poor: 'pays no rent tax, big lap bonus', middle: 'pays $10 rent tax', rich: 'pays $20 rent tax' };
+const RT = E.makeRentTable();
+const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, middle: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot'];
+
+let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'middle' }, { name: BOTNAMES[2], human: false, cls: 'rich' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
+let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false;
+
+try { const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ G })); } catch (e) {}
+
+/* ---------- setup ---------- */
+function renderSetup() {
+  const rows = setup.rows.slice(0, setup.n);
+  $('root').innerHTML = `<div class="setup"><h1>Double Down</h1>
+  <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on Double Down to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Players</h3>
+      <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+    ${rows.map((r, i) => `<div class="prow"><span class="tok" style="--pc:${PCOL[i]};width:26px;height:26px;font-size:13px;border-width:2px">${i + 1}</span>
+      <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
+      <div class="seg" role="group" aria-label="Player ${i + 1} type"><button data-h="${i}:1" class="${r.human ? 'on' : ''}">Human</button><button data-h="${i}:0" class="${r.human ? '' : 'on'}">Bot</button></div>
+      <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="middle"${r.cls === 'middle' ? ' selected' : ''}>Middle</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
+    <div class="cls"><span><b>Poor</b> starts with $700, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
+    <p class="hint">Humans take turns on this device. When two or more humans play, a screen asks you to pass the device before each private decision.</p>
+    <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
+    <div class="err" id="serr"></div>
+  </div></div>`;
+  document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
+  document.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { readSetup(); const [i, v] = b.dataset.h.split(':'); setup.rows[+i].human = v === '1'; const nm = setup.rows[+i].name; if (!setup.rows[+i].human && /^Player|^P\d/.test(nm)) setup.rows[+i].name = BOTNAMES[+i]; else if (setup.rows[+i].human && /Bot$/.test(nm)) setup.rows[+i].name = 'Player ' + (+i + 1); renderSetup(); });
+  $('go').onclick = () => { readSetup(); const r = setup.rows.slice(0, setup.n); if (!r.some((x) => x.human)) { $('serr').textContent = 'Make at least one player human.'; return; } start(r); };
+  $('rules').onclick = () => { showRules = true; renderModal(); };
+}
+function readSetup() { for (let i = 0; i < setup.n; i++) { const a = $('nm' + i), b = $('cl' + i); if (a) setup.rows[i].name = (a.value.trim() || 'P' + (i + 1)); if (b) setup.rows[i].cls = b.value; } }
+function start(rows) {
+  G = { players: rows.map((r) => ({ ...r })), seed: Math.floor(Math.random() * 1e9), answers: [] };
+  viewer = Math.max(0, G.players.findIndex((p) => p.human)); ackPid = -1; prevLog = 0; err = '';
+  run();
+}
+
+/* ---------- game ---------- */
+function meta() { return { humans: G.players.map((p) => p.human), names: G.players.map((p) => p.name) }; }
+function run() { cur = E.replay(CFG, G.players.map((p) => p.cls), G.seed, meta(), G.answers); render(); }
+function answer(id) {
+  G.answers.push(id);
+  try { run(); err = ''; } catch (e) { G.answers.pop(); err = 'That move was not accepted: ' + e.message; run(); }
+}
+function undo() { if (!G || !G.answers.length) return; G.answers.pop(); prevLog = 1e9; err = ''; run(); }
+const humanCount = () => G.players.filter((p) => p.human).length;
+
+function tileCard(i) {
+  const t = E.TILES[i];
+  if (t.t === 'prop') { const r = RT[i]; return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}</span></div>`; }
+  if (t.t === 'fact') return `<div class="tcard" style="--c:#5b5a52"><b>${esc(t.name)} (resource)</b><span>Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned</span></div>`;
+  return '';
+}
+
+function render() {
+  if (showRules) renderModal();
+  const S = cur.S, pend = cur.pending, over = !pend;
+  if (pend && G.players[pend.pid].human) {
+    if (pend.pid !== viewer) viewer = pend.pid;
+  }
+  const multi = humanCount() > 1;
+  const needCurtain = !!pend && multi && ackPid !== pend.pid;
+  const vis = needCurtain ? -1 : viewer;                       // whose private information may be shown
+  const board = boardHTML(S, over ? -2 : vis);
+  $('root').innerHTML = `<div class="app">
+    <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
+      <button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button><button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
+    <div class="bw">${board}</div>
+    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${govHTML(S)}${playersHTML(S, vis)}${logHTML(S, vis, over)}</div></div>`;
+  $('undo').onclick = undo; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
+  const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
+  document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => answer(b.dataset.o));
+  const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const pa = $('again'); if (pa) pa.onclick = () => { G = null; cur = null; renderSetup(); };
+  prevLog = S.log.length;
+}
+
+function boardHTML(S, vis) {
+  const pos = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
+  let h = '<div class="board" id="board">';
+  const last = S.log.filter((l) => !l.priv).slice(-3);
+  const lastRoll = [...S.log].reverse().find((l) => /rolls \d+/.test(l.m));
+  for (let i = 0; i < 40; i++) {
+    const t = E.TILES[i], [r, c] = pos(i);
+    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
+    const own = S.owner[i] >= 0 ? `<span class="own" style="background:${PCOL[S.owner[i]]}" title="Owner: ${esc(S.players[S.owner[i]].name)}"></span>` : '';
+    const hq = (S.level[i] > 0 && (S.owner[i] === vis || vis === -2)) ? '<span class="hq">HQ</span>' : '';
+    let inner = '', cls = 'tile', title = '';
+    if (t.t === 'prop') { inner = `<div class="band" ${t.brand.length >= 10 ? 'style="font-size:.95cqw"' : ''}>${esc(t.brand)}</div><div class="st">${esc(t.state)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.brand} ${t.state}: price ${money(t.price)}, rent ${money(RT[i].base)}, set ${money(RT[i].base * 2)}, office ${money(RT[i].office)}`; }
+    else if (t.t === 'fact') { cls += ' fact'; inner = `<div class="band">RESOURCE</div><div class="st">${esc(t.name)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.name}: rent $75/$150/$300/$600 for 1-4 owned`; }
+    else if (t.t === 'start') { cls += ' corner'; inner = 'DOUBLE DOWN<small>government seat · lap bonus</small>'; title = 'Land here to become the government, or to strike the current one.'; }
+    else if (t.t === 'prison') { cls += ' corner'; inner = 'PRISON<small>just visiting</small>'; }
+    else if (t.t === 'judge') { cls += ' corner'; inner = 'JUDGE<small>strike the government</small>'; title = 'Land here to strike the current government.'; }
+    else if (t.t === 'gotoprison') { cls += ' corner'; inner = 'GO TO PRISON'; }
+    else if (t.t === 'karma') { cls += ' deck karma'; inner = 'KARMA'; }
+    else if (t.t === 'policy') { cls += ' deck policy'; inner = 'POLICY'; }
+    else if (t.t === 'cheat') { cls += ' deck cheat'; inner = 'CHEAT<small>free cheat card</small>'; }
+    else if (t.t === 'taxpct') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">10% of cash</small>'; }
+    else if (t.t === 'taxflat') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">$75</small>'; }
+    h += `<div class="${cls}" style="grid-area:${r}/${c};--c:${t.t === 'prop' ? COL[t.g] : '#444'}" ${title ? `title="${esc(title)}"` : ''}>${inner}${own}${hq}<div class="toks">${toks}</div></div>`;
+  }
+  const gov = S.gov >= 0 ? S.players[S.gov] : null;
+  h += `<div class="center"><div class="logo">Double<br>Down</div>
+    <div class="round">Round ${Math.min(S.round, S.cfg.rounds)} of ${S.cfg.rounds}</div>
+    <div class="recent">${last.map((l) => `<div>${esc(l.m)}</div>`).join('')}</div>
+    <div class="govchip">${gov ? 'Government: ' + esc(gov.name) : 'Government seat vacant'}</div></div></div>`;
+  return h;
+}
+
+function decideHTML(S, p) {
+  const pl = S.players[p.pid];
+  let ctx = '', hint = '';
+  if (p.tile !== undefined) ctx = tileCard(p.tile);
+  if (p.type === 'claim') hint = `Offices are hidden. ${S.level[p.tile] > 0 ? 'You do have an office here, so the high rent would be honest.' : 'You have no office here. Claiming office rent is a bluff: if they challenge, you pay back the difference plus double the difference as a fine.'}`;
+  if (p.type === 'respond') hint = 'You cannot see offices. Compare the claim with the rent table above: an office claim on a full set is the one you can doubt. A wrong challenge costs you $100, paid to the owner. Underpaying is a bluff the owner can challenge.';
+  if (p.type === 'audit') hint = 'A wrong challenge costs you $100, paid to the other player.';
+  if (p.type === 'turn') hint = 'Roll when you are ready. Offices are hidden from the other players until you are challenged.';
+  const opts = p.options;
+  const roll = opts.find((o) => o.id === 'roll');
+  const rest = opts.filter((o) => o !== roll);
+  const btn = (o, k, main) => `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
+  let k = 0;
+  return `<div class="card decide"><div class="row" style="justify-content:space-between"><span class="pill" style="border-color:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="color:var(--mute)">Cash ${money(pl.cash)}</span></div>
+    <div class="prompt" style="margin-top:8px">${esc(p.prompt)}</div>${ctx}
+    <div class="opts">${rest.map((o) => btn(o, ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
+    ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
+}
+function curtainHTML(p) {
+  return `<div class="card decide curtain"><h2>Pass the device</h2><p>${esc(cur.S.players[p.pid].name)} has a private decision. Everyone else look away.</p><button class="btn gold" id="curtainBtn">I am ${esc(cur.S.players[p.pid].name)}</button></div>`;
+}
+function endHTML(S) {
+  const R = S.result, order = S.players.map((p, i) => ({ p, w: R.worth[i] })).sort((a, b) => b.w - a.w);
+  const w = S.players[R.winner];
+  return `<div class="card decide end"><h3>Game over</h3><div class="prompt">${esc(w.name)} wins${R.earlyEnd ? ' as the last player standing' : ' on net worth after ' + R.rounds + ' rounds'}.</div>
+   <table><tr><th>Player</th><th>Class</th><th class="r">Net worth</th></tr>${order.map((o) => `<tr><td>${esc(o.p.name)}</td><td>${o.p.cls}</td><td class="r num">${o.w < 0 ? 'bankrupt' : money(o.w)}</td></tr>`).join('')}</table>
+   <div class="hint">Cheats caught: ${S.stats.caught}. Strikes given: ${S.stats.strikes}. Tax collected: ${money(S.stats.taxIncome)}. Offices are now revealed on the board.</div>
+   <div class="opts"><button class="opt main" id="again"><span>Play again</span></button></div></div>`;
+}
+function govHTML(S) {
+  const g = S.gov >= 0 ? S.players[S.gov] : null;
+  if (!g) return `<div class="card"><h3>Government</h3><div>Seat vacant. Land on Double Down to take it.</div>${S.policyLabel ? `<div class="hint">Caretaker policy in force: ${esc(S.policyLabel)}</div>` : ''}</div>`;
+  const lim = S.cfg.strikeLimit[g.cls];
+  return `<div class="card"><h3>Government</h3><div class="row" style="justify-content:space-between"><b>${esc(g.name)}</b><span class="pips" title="Strikes">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span></div>
+   <div class="hint" style="margin-top:4px">Policy: ${esc(S.policyLabel || 'none')}<br>Tax collected this game: <span class="num">${money(S.stats.taxIncome)}</span>. Landing on Double Down or the Judge can add a strike. ${lim} strikes remove ${esc(g.name)}.</div></div>`;
+}
+function playersHTML(S, vis) {
+  return `<div class="card"><h3>Players</h3>${S.players.map((p) => {
+    const props = S.owner.reduce((a, o) => a + (o === p.id ? 1 : 0), 0);
+    return `<div class="pl ${p.bankrupt ? 'out' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill gov">GOV</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
+      <span class="meta"><span>${props} propert${props === 1 ? 'y' : 'ies'}</span>${p.prison > 0 ? '<span>in prison</span>' : ''}<span>${p.human ? 'human' : 'bot'}</span>${p.passes.length ? `<span>${p.passes.length} cheat card${p.passes.length > 1 ? 's' : ''}</span>` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+function logHTML(S, vis, over) {
+  const items = S.log.map((l, i) => ({ l, i })).filter((x) => !x.l.priv || x.l.p === vis || over);
+  return `<div class="card"><h3>What happened</h3><div class="log" id="log">${items.slice(-80).map((x) => `<div class="${x.l.priv ? 'priv' : x.i >= prevLog ? 'new' : ''}"><b>R${x.l.r}</b><span>${esc(x.l.m)}</span></div>`).join('')}</div></div>`;
+}
+
+/* ---------- rulebook ---------- */
+function renderModal() {
+  let m = $('modal'); if (m) m.remove();
+  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td><td class="r">${money(RT[i].base)}</td><td class="r">${money(RT[i].base * 2)}</td><td class="r">${money(E.OFFICE_COST[t.g] * 3)}</td><td class="r">${money(RT[i].office)}</td></tr>`); });
+  const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
+  d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
+  <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
+  <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent.</li></ul>
+  <h3>Government</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw two policies and apply one. You cannot open offices while in office.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. When the seat empties a caretaker policy is drawn at random.</li></ul>
+  <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
+  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$700</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
+  <p class="hint">Each seat after the first starts with $60 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
+  <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
+  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;
+  document.body.appendChild(d);
+  $('close').onclick = () => { showRules = false; d.remove(); };
+  d.addEventListener('click', (e) => { if (e.target === d) { showRules = false; d.remove(); } });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('modal')) { showRules = false; $('modal').remove(); return; }
+  if (!G || !cur || $('modal') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const n = +e.key; if (n >= 1 && n <= 9) { const b = document.querySelectorAll('.decide [data-o]')[n - 1]; if (b) b.click(); }
+});
+
+renderSetup();
+const hot = window.claude && window.claude.hot;
+const boot = (d) => { try { if (d && d.G) { G = d.G; run(); } } catch (e) { G = null; renderSetup(); } };
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

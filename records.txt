@@ -45,3 +45,36 @@ OPEN ITEMS:
 - Build demo/index.html (build script inlines src/engine.js), check it in a browser, publish it, update README.
 - Decide: two classes vs three; which class perks; government vacancy rule (Start-only is current); the policy list; whether to rewrite commit ba0296e.
 ---
+
+---
+DATE: 2026-12-13 21:14
+SESSION SUMMARY: Added human-player support and replay/undo to the engine, wrote the interactive tests, built and published the playable demo.
+
+TASKS ASSIGNED:
+- Build the demo after the rename; push every change.
+
+ACTIONS TAKEN:
+- Engine: ask()/NeedInput human decisions (turn actions, buy, rent claim/response/audit, strikes, policy choice, prison, buyout sale), replay() API, setupGame/runLoop/finishGame split, event log, policy labels. npm test: balance 7/7 plus replay 7/7 pass; bot-only replay equals playGame.
+- tests/replay.test.js: scripted humans finish games in 5 styles, determinism, undo legality, every decision type reached, invalid answer rejected, bot parity.
+- demo/template.html + tools/build-demo.js -> demo/index.html (71 KB, one file). Checked headlessly with Playwright: 1 human + 2 bots, 2 humans + bot (curtain screens), mobile width; no console errors.
+- Published the demo as a private artifact (owner only).
+- Commits authored as Azat Shakirov; secrets scan run before every push (clean).
+
+DECISIONS MADE:
+- Human rent cheating is limited to a believable bluff: claiming office rent on a full set that has no office (offices are hidden, ownership is public), plus underpaying — WHY: an inflated claim that matches no rent on the table is obvious and gives the payer nothing to decide.
+- Rent table is public in the rulebook; offices hidden; log lines for opening an office are private to the builder — WHY: keeps the cheating gamble real.
+- Bots in the demo cheat at 25% (government 20%), tax over-claiming disabled (noTaxCheat) — WHY: a human cannot challenge a tax over-claim, so it would be an unfair silent loss.
+- Hot-seat privacy uses a "pass the device" curtain before each private decision when 2+ humans play.
+- Human playthrough does not auction, mortgage or trade freely (only the double-price set-completing buyout) — WHY: v1 scope.
+
+ISSUES ENCOUNTERED:
+- Google Fonts do not load inside the sandbox browser, so screenshots show fallback fonts — RESOLUTION: expected; fonts load in the published page (allowed host). Not verified visually.
+- Commit ba0296e still has the wrong author identity — UNRESOLVED: needs history rewrite and force-push, awaiting user approval.
+- Middle vs rich still barely differ — UNRESOLVED: awaiting user's choice (drop middle class, or class-specific actions).
+- Human government cannot over-tax or use tax passes by choice (tax cards auto-apply) — UNRESOLVED: v1 simplification.
+
+OPEN ITEMS:
+- User to play the demo and report rule or UX problems.
+- Decide classes (two vs three), class perks, vacancy rule, policy list, commit rewrite.
+- Update docs/RESULTS.md if the rules change.
+---

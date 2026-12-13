@@ -24,7 +24,7 @@ function ask(S, req) {
   }
   throw new NeedInput(req);
 }
-const L = (S, pid, msg) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg }); };
+const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv }); };
 const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
 
 // ---------------------------------------------------------------- board (read from the image, clockwise from Start)
@@ -197,6 +197,7 @@ function installPolicy(S, gid, caretaker) {
       chosen = pick === a.id ? ca : cb;
     } else chosen = ca.score >= cb.score ? ca : cb;
   }
+  S.policyLabel = chosen.label; S.policyBy = gid;
   L(S, gid, (caretaker ? 'Caretaker policy: ' : 'Policy: ') + chosen.label);
   chosen.apply();
 }
@@ -252,6 +253,7 @@ function settle(S, payer, owner, amt, kind) {
   if (cheater) { st.cheatTries++; if (isGov) st.govCheatTries++; }
   if (challenged && cheater) {
     st.caught++; if (isGov) st.govCaught++;
+    if (S.log) L(S, cheater.id, cheater.name + ' was caught cheating at ' + tileLabel(payer.pos) + ' and is fined');
     // true amount settles, cheater pays fine to victim
     if (!pay(S, payer, amt, owner)) return;
     const fine = Math.round(delta * (isGov ? c.govFineMult : c.fineMult) * S.mods.fineMult * perk(S, cheater, 'fineMult', 1));
@@ -264,6 +266,7 @@ function settle(S, payer, owner, amt, kind) {
   if (challenged && !cheater) {            // false accusation: challenger pays the accused
     const accuser = S.R() < 0.5 ? payer : owner;   // either side may mis-challenge
     const accused = accuser === payer ? owner : payer;
+    if (S.log) L(S, accuser.id, accuser.name + ' wrongly accuses ' + accused.name + ' and pays a $' + c.falseFine + ' penalty');
     if (!pay(S, payer, amt, owner)) return;
     pay(S, accuser, c.falseFine, accused);
     return;
@@ -337,7 +340,7 @@ function settleHuman(S, payer, owner, amt) {
     }
     return;
   }
-  if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name + (kind === 'office' ? ' (an unchallenged office claim)' : '')); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
+  if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
   if (action === 'passunder') { takePass(payer, 'underpay'); st.passUsed++; }
   const paid = Math.max(0, claim - r5(claim * c.inflate));
   if (action === 'underpay') st.cheatTries++;
@@ -349,7 +352,7 @@ function settleHuman(S, payer, owner, amt) {
     else go = S.R() < Math.min(1, c.vigilance * S.mods.catchMult);
     if (go) { L(S, owner.id, owner.name + ' challenges ' + payer.name + ' for underpaying'); if (!pay(S, payer, amt, owner)) return; caught(payer, owner, short); return; }
   }
-  L(S, payer.id, payer.name + ' pays ' + owner.name + ' only $' + paid + ' at ' + t.name + (short > 0 ? ' (underpaid by $' + short + ')' : ''));
+  L(S, payer.id, payer.name + ' pays ' + owner.name + ' only $' + paid + ' at ' + t.name);
   pay(S, payer, paid, owner);
 }
 
@@ -367,7 +370,7 @@ function collectTax(S, payer, mult = 1) {
 function settleTax(S, payer, gov, amt) {
   const c = S.cfg.cheat, st = S.stats;
   const [, og] = cheatRates(S, gov);
-  if (og > 0 && S.R() < og) {
+  if (og > 0 && !S.cfg.noTaxCheat && S.R() < og) {
     const delta = amt;                       // an over-taxing government doubles the tax claim
     st.cheatTries++; st.govCheatTries++;
     if (S.R() < Math.min(1, c.vigilance * S.mods.catchMult)) {
@@ -548,7 +551,7 @@ function turnHuman(S, p) {
     if (a === 'payout') { L(S, p.id, p.name + ' pays $' + fine + ' to leave Prison'); pay(S, p, fine, null); if (p.bankrupt) return; p.prison = 0; continue; }
     if (a.startsWith('build:')) {
       const i = +a.slice(6), g = TILES[i].g, cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult);
-      pay(S, p, cost, null); S.level[i]++; S.stats.offices++; p.ps.offices++; L(S, p.id, p.name + ' opens an office (hidden from the others)');
+      pay(S, p, cost, null); S.level[i]++; S.stats.offices++; p.ps.offices++; L(S, p.id, 'You open an office on ' + TILES[i].name + ' (hidden from the others)', true);
       if (p.bankrupt) return; continue;
     }
     if (a.startsWith('buyout:')) {

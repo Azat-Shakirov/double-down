@@ -29,3 +29,15 @@ Add a `test(...)` block to `tests/balance.test.js` (or a new `tests/*.test.js`; 
 - Karma and Policy decks are placeholder cards with about zero expected value. The Cheat deck holds Cheat Pass cards (one unpunished cheat action).
 - No mortgages. One office per property, needs the full set. Government cannot build.
 - "Challenge rate" (vigilance) is a parameter; in the digital game it depends on UI friction and human attention.
+
+## Playable demo
+
+`demo/index.html` is a single self-contained page (hot-seat for 1 to 4 humans, the rest bots). It is built from the engine:
+
+```
+npm run build:demo     # inlines src/engine.js into demo/template.html -> demo/index.html
+```
+
+How it works: the game is event-sourced. Human choices are stored as a list of answers and every click re-runs the whole seeded game from the start (`replay()` in `src/engine.js`). That makes Undo free (drop the last answer) and keeps bots deterministic. Offices are hidden from other players, so claiming office rent is a bluff the payer can challenge.
+
+Tests: `npm test` runs the balance suite (`tests/balance.test.js`) and the interactive suite (`tests/replay.test.js`).
