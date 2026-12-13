@@ -11,6 +11,22 @@ function rng(seed) {
   };
 }
 
+// ---------------------------------------------------------------- interactive plumbing (used only when a player is human)
+// The demo replays the whole seeded game from the start for every click: human choices are stored as an answers list,
+// ask() returns the next stored answer, or throws NeedInput when the game has to wait for a human. Bots never call it,
+// so simulations are unchanged (same RNG order).
+class NeedInput extends Error { constructor(req) { super('need input'); this.req = req; } }
+function ask(S, req) {
+  if (S.ai < S.answers.length) {
+    const a = S.answers[S.ai];
+    if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
+    S.ai++; return a;
+  }
+  throw new NeedInput(req);
+}
+const L = (S, pid, msg) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg }); };
+const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
+
 // ---------------------------------------------------------------- board (read from the image, clockwise from Start)
 const GROUPS = ['green', 'teal', 'purple', 'brown', 'orange', 'magenta', 'red', 'yellow'];
 const OFFICE_COST = [50, 50, 100, 100, 150, 150, 200, 200];
@@ -121,6 +137,7 @@ function pay(S, p, amt, to) {            // to = player or null (bank). returns 
 
 function goBankrupt(S, p, to) {
   p.bankrupt = true;
+  L(S, p.id, p.name + ' is bankrupt' + (to ? ' (assets go to ' + to.name + ')' : ' (assets return to the bank)'));
   if (to) to.cash += p.cash;
   p.cash = 0;
   for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) { S.owner[i] = to ? to.id : -1; S.level[i] = 0; }
@@ -144,24 +161,24 @@ function bestGroup(S, gid, fn) {
 const others = (S, gid) => alive(S).filter((q) => q.id !== gid);
 
 const POLICIES = [
-  { id: 'rentControl', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => o - 2 * g); const [g, o] = groupVals(S, gid, gi); return { score: 0.02 * o - 0.04 * g, apply: () => { S.mods.rentG[gi] = 0.5; } }; } },
-  { id: 'rentBoom', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => g - o); const [g, o] = groupVals(S, gid, gi); return { score: 0.03 * g - 0.02 * o, apply: () => { S.mods.rentG[gi] = 1.5; } }; } },
-  { id: 'taxHike', make(S, gid) { const sc = others(S, gid).reduce((a, q) => a + S.cfg.tax[q.cls], 0); return { score: sc * 0.8, apply: () => { S.mods.taxMult = 2; } }; } },
-  { id: 'taxHoliday', make(S) { return { score: -50, apply: () => { S.mods.taxMult = 0; } }; } },
-  { id: 'factLevy', make(S, gid) { const mine = factCount(S, gid); return { score: mine >= 2 ? 12 : -4, apply: () => { S.mods.factRent = mine >= 2 ? 1.5 : 0.5; } }; } },
-  { id: 'landSale', make(S) { return { score: 6, apply: () => { S.mods.priceMult = 0.8; } }; } },
-  { id: 'buildStimulus', make(S) { return { score: -10, apply: () => { S.mods.officeCostMult = 0.5; } }; } },
-  { id: 'austerity', make(S, gid) { return { score: 3 * others(S, gid).filter((q) => q.cls !== 'poor').length, apply: () => { S.mods.incomeTaxMult = 2; } }; } },
-  { id: 'toughOnCrime', make(S) { return { score: 4, apply: () => { S.mods.prisonMult = 2; } }; } },
-  { id: 'welfare', make(S, gid) { const poor = gid >= 0 && S.players[gid].cls === 'poor'; return { score: poor ? 30 : -10, apply: () => { S.mods.lapAdd.poor += 100; } }; } },
-  { id: 'audit', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { score: cheater ? -20 : 5, apply: () => { S.mods.catchMult = 2; } }; } },
-  { id: 'amnesty', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { score: cheater ? 15 : -5, apply: () => { S.mods.fineMult = 0.5; } }; } },
-  { id: 'wealthLevy', make(S, gid) { return { score: 120, apply: () => {
+  { id: 'rentControl', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => o - 2 * g); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Control: ' + BRANDS[gi] + ' rents are halved', score: 0.02 * o - 0.04 * g, apply: () => { S.mods.rentG[gi] = 0.5; } }; } },
+  { id: 'rentBoom', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => g - o); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Boom: ' + BRANDS[gi] + ' rents x1.5', score: 0.03 * g - 0.02 * o, apply: () => { S.mods.rentG[gi] = 1.5; } }; } },
+  { id: 'taxHike', make(S, gid) { const sc = others(S, gid).reduce((a, q) => a + S.cfg.tax[q.cls], 0); return { label: 'Tax Hike: rent tax doubled', score: sc * 0.8, apply: () => { S.mods.taxMult = 2; } }; } },
+  { id: 'taxHoliday', make(S) { return { label: 'Tax Holiday: no rent tax', score: -50, apply: () => { S.mods.taxMult = 0; } }; } },
+  { id: 'factLevy', make(S, gid) { const mine = factCount(S, gid); return { label: mine >= 2 ? 'Resource Levy: resource rents x1.5' : 'Resource Relief: resource rents halved', score: mine >= 2 ? 12 : -4, apply: () => { S.mods.factRent = mine >= 2 ? 1.5 : 0.5; } }; } },
+  { id: 'landSale', make(S) { return { label: 'Land Sale: properties cost 20% less', score: 6, apply: () => { S.mods.priceMult = 0.8; } }; } },
+  { id: 'buildStimulus', make(S) { return { label: 'Build Stimulus: offices cost half', score: -10, apply: () => { S.mods.officeCostMult = 0.5; } }; } },
+  { id: 'austerity', make(S, gid) { return { label: 'Austerity: income tax tiles doubled', score: 3 * others(S, gid).filter((q) => q.cls !== 'poor').length, apply: () => { S.mods.incomeTaxMult = 2; } }; } },
+  { id: 'toughOnCrime', make(S) { return { label: 'Tough on Crime: prison fine doubled', score: 4, apply: () => { S.mods.prisonMult = 2; } }; } },
+  { id: 'welfare', make(S, gid) { const poor = gid >= 0 && S.players[gid].cls === 'poor'; return { label: 'Welfare: poor lap bonus +$100', score: poor ? 30 : -10, apply: () => { S.mods.lapAdd.poor += 100; } }; } },
+  { id: 'audit', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Audit: cheaters are caught twice as often', score: cheater ? -20 : 5, apply: () => { S.mods.catchMult = 2; } }; } },
+  { id: 'amnesty', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Amnesty: cheating fines halved', score: cheater ? 15 : -5, apply: () => { S.mods.fineMult = 0.5; } }; } },
+  { id: 'wealthLevy', make(S, gid) { return { label: 'Wealth Levy: the richest rival pays you $' + S.cfg.levyAmt, score: 120, apply: () => {
       const r = others(S, gid).sort((a, b) => b.cash - a.cash)[0];
-      if (r && gid >= 0 && r.cash > 300) { const amt = S.cfg.levyAmt; r.cash -= amt; S.players[gid].cash += amt; S.stats.leviesPaid++; }
+      if (r && gid >= 0 && r.cash > 300) { const amt = S.cfg.levyAmt; r.cash -= amt; S.players[gid].cash += amt; S.stats.leviesPaid++; L(S, gid, r.name + ' pays the $' + amt + ' wealth levy'); }
     } }; } },
-  { id: 'bailout', make(S, gid) { const poorest = alive(S).sort((a, b) => a.cash - b.cash)[0]; return { score: poorest && poorest.id === gid ? 100 : -20, apply: () => { const p = alive(S).sort((a, b) => a.cash - b.cash)[0]; if (p) p.cash += 150; } }; } },
-  { id: 'lapStimulus', make(S) { return { score: -5, apply: () => { S.mods.lapMult = 1.5; } }; } },
+  { id: 'bailout', make(S, gid) { const poorest = alive(S).sort((a, b) => a.cash - b.cash)[0]; return { label: 'Bailout: the poorest player gets $150', score: poorest && poorest.id === gid ? 100 : -20, apply: () => { const p = alive(S).sort((a, b) => a.cash - b.cash)[0]; if (p) { p.cash += 150; L(S, p.id, p.name + ' receives the $150 bailout'); } } }; } },
+  { id: 'lapStimulus', make(S) { return { label: 'Lap Stimulus: lap bonuses x1.5', score: -5, apply: () => { S.mods.lapMult = 1.5; } }; } },
 ];
 const POLICY_IDS = POLICIES.map((p) => p.id);
 
@@ -175,8 +192,12 @@ function installPolicy(S, gid, caretaker) {
   else {
     const a = sample(S, POOL); let b = sample(S, POOL); while (b === a) b = sample(S, POOL);
     const ca = a.make(S, gid), cb = b.make(S, gid);
-    chosen = ca.score >= cb.score ? ca : cb;
+    if (S.players[gid].human) {
+      const pick = ask(S, { type: 'policy', pid: gid, prompt: 'You are the government. Pick one policy.', options: [{ id: a.id, label: ca.label }, { id: b.id, label: cb.label }] });
+      chosen = pick === a.id ? ca : cb;
+    } else chosen = ca.score >= cb.score ? ca : cb;
   }
+  L(S, gid, (caretaker ? 'Caretaker policy: ' : 'Policy: ') + chosen.label);
   chosen.apply();
 }
 
@@ -184,23 +205,26 @@ function installPolicy(S, gid, caretaker) {
 function becomeGov(S, p) {
   if (!S.cfg.govEnabled) return;
   S.gov = p.id; S.strikes = 0; S.mods = newMods(); S.stats.govTerms++; p.govSince = S.round;
+  L(S, p.id, p.name + ' becomes the government');
   installPolicy(S, p.id, false);
 }
 function removeGov(S) {
   if (S.gov < 0) return;
   S.stats.govEnds++;
+  L(S, S.gov, S.players[S.gov].name + ' loses the government seat');
   S.gov = -1; S.strikes = 0; S.mods = newMods();
   installPolicy(S, -1, true);               // caretaker event: random policy applies until next government
 }
 function giveStrike(S) {
   if (S.gov < 0) return;
   S.strikes++; S.stats.strikes++;
+  L(S, S.gov, 'Strike ' + S.strikes + '/' + S.cfg.strikeLimit[S.players[S.gov].cls] + ' against ' + S.players[S.gov].name);
   if (S.strikes >= S.cfg.strikeLimit[S.players[S.gov].cls]) removeGov(S);
 }
 
 // ---------------------------------------------------------------- cheating-aware settlement
 function cheatRates(S, p) {
-  const m = S.cfg.cheatByClass; if (!m) return [0, 0];
+  const m = S.cfg.cheatByClass; if (!m || p.human) return [0, 0];
   const e = m[p.cls] || { rate: 0, govRate: 0 }; return [e.rate, e.govRate];
 }
 // payer owes `amt` to `owner` (a player). One party may cheat (owner inflates / payer deflates). Other party may challenge.
@@ -249,6 +273,86 @@ function settle(S, payer, owner, amt, kind) {
   pay(S, payer, claim, owner);
 }
 
+// ---- rent settlement when at least one side is human. Hidden information: ownership is public, offices are not, so the only
+// believable overcharge is claiming an office rent on a full set that has none. A payer can also underpay.
+// Every deviation from the true rent can be challenged by the other side; wrong challenges cost the challenger falseFine.
+function settleHuman(S, payer, owner, amt) {
+  const c = S.cfg.cheat, i = payer.pos, t = TILES[i], st = S.stats;
+  payer.ps.rentOut += amt; owner.ps.rentIn += amt;
+  const govFine = (cheater) => (cheater.id === S.gov ? c.govFineMult : c.fineMult);
+  const caught = (cheater, victim, delta) => {
+    const fine = Math.round(delta * govFine(cheater) * S.mods.fineMult);
+    st.caught++; if (cheater.id === S.gov) st.govCaught++;
+    L(S, cheater.id, cheater.name + ' was caught cheating by $' + delta + ' and pays a $' + fine + ' fine to ' + victim.name);
+    pay(S, cheater, fine, victim);
+    if (cheater.id === S.gov && S.gov === cheater.id && !cheater.bankrupt) giveStrike(S);
+  };
+  // 1) the owner states a claim
+  const canOffice = t.t === 'prop' && S.level[i] === 0 && hasSet(S, owner.id, t.g);
+  const officeClaim = canOffice ? Math.max(amt + 5, Math.round(S.cfg.rentTable[i].office * S.mods.rentG[t.g])) : 0;
+  const passClaim = amt + r5(amt * c.inflate);
+  let claim = amt, kind = 'honest';
+  if (owner.human) {
+    const opts = [{ id: 'honest', label: 'Claim the rent: $' + amt }];
+    if (canOffice) opts.push({ id: 'office', label: 'Claim $' + officeClaim + ' (pretend you have an office)', risky: true });
+    if (owner.passes.includes('overcharge')) opts.push({ id: 'pass', label: 'Use your Overcharge card: claim $' + passClaim + ' with no risk' });
+    if (opts.length > 1) {
+      const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. What do you charge?', tile: i, owed: amt, options: opts });
+      if (a === 'office') { claim = officeClaim; kind = 'office'; } else if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
+    }
+  } else {
+    const [or, og] = cheatRates(S, owner), rate = S.gov === owner.id ? og : or;
+    if (amt >= c.passMinAmt && owner.passes.includes('overcharge')) { takePass(owner, 'overcharge'); st.passUsed++; claim = passClaim; kind = 'pass'; }
+    else if (canOffice && rate > 0 && S.R() < rate) { claim = officeClaim; kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; }
+  }
+  // 2) the payer responds: pay, challenge, or underpay
+  let action = 'pay';
+  const lie = claim > amt;
+  if (payer.human) {
+    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
+    const under = Math.max(0, claim - r5(claim * c.inflate));
+    if (claim >= 20) opts.push({ id: 'underpay', label: 'Underpay: hand over only $' + under, risky: true });
+    if (payer.passes.includes('underpay') && claim >= 20) opts.push({ id: 'passunder', label: 'Use your Underpay card: pay only $' + under + ' with no risk' });
+    action = ask(S, { type: 'respond', pid: payer.id, prompt: owner.name + ' claims $' + claim + ' rent for ' + t.name + '.', tile: i, claim, options: opts });
+  } else {
+    const [pr, pg] = cheatRates(S, payer), rate = S.gov === payer.id ? pg : pr;
+    if (claim >= c.passMinAmt && payer.passes.includes('underpay')) action = 'passunder';
+    else {
+      const p = lie && kind !== 'pass' ? Math.min(1, c.vigilance * S.mods.catchMult) : c.falseAlarm;
+      if (S.R() < p) action = 'challenge';
+      else if (rate > 0 && claim >= 20 && S.R() < rate) action = 'underpay';
+    }
+  }
+  // 3) resolve
+  if (action === 'challenge') {
+    st.challenges = (st.challenges || 0) + 1;
+    if (lie && kind !== 'pass') {
+      L(S, payer.id, payer.name + ' challenges ' + owner.name + ': the office claim was a lie (true rent $' + amt + ')');
+      if (!pay(S, payer, amt, owner)) return;
+      caught(owner, payer, claim - amt);
+    } else {
+      L(S, payer.id, payer.name + ' challenges ' + owner.name + ' wrongly: the claim of $' + claim + ' stood');
+      if (!pay(S, payer, claim, owner)) return;
+      pay(S, payer, c.falseFine, owner);
+    }
+    return;
+  }
+  if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name + (kind === 'office' ? ' (an unchallenged office claim)' : '')); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
+  if (action === 'passunder') { takePass(payer, 'underpay'); st.passUsed++; }
+  const paid = Math.max(0, claim - r5(claim * c.inflate));
+  if (action === 'underpay') st.cheatTries++;
+  // underpaid: the owner may challenge
+  const short = amt - paid;
+  if (action === 'underpay' && short > 0) {
+    let go;
+    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }] }) === 'challenge';
+    else go = S.R() < Math.min(1, c.vigilance * S.mods.catchMult);
+    if (go) { L(S, owner.id, owner.name + ' challenges ' + payer.name + ' for underpaying'); if (!pay(S, payer, amt, owner)) return; caught(payer, owner, short); return; }
+  }
+  L(S, payer.id, payer.name + ' pays ' + owner.name + ' only $' + paid + ' at ' + t.name + (short > 0 ? ' (underpaid by $' + short + ')' : ''));
+  pay(S, payer, paid, owner);
+}
+
 function collectTax(S, payer, mult = 1) {
   if (S.gov < 0 || payer.id === S.gov || payer.bankrupt) return;
   const base = Math.round(S.cfg.tax[payer.cls] * S.mods.taxMult * mult);
@@ -257,6 +361,7 @@ function collectTax(S, payer, mult = 1) {
   const gp = S.players[S.gov];
   if (gp.passes.includes('taxSkim') && takePass(gp, 'taxSkim')) { S.stats.passUsed++; S.stats.passNet[gp.cls] += base; S.stats.taxIncome += 2 * base; pay(S, payer, 2 * base, gp); return; }
   S.stats.taxIncome += base; payer.ps.taxPaid += base; gp.ps.taxIn += base;
+  L(S, payer.id, payer.name + ' pays $' + base + ' tax to the government');
   settleTax(S, payer, S.players[S.gov], base);
 }
 function settleTax(S, payer, gov, amt) {
@@ -284,8 +389,20 @@ const KARMA = [{ m: 100 }, { m: 50 }, { m: 150 }, { m: -100 }, { m: -50 }, { m: 
 const POLICYCARDS = [{ m: 60 }, { m: -60 }, { toGov: 40 }, { m: 40 }, { adv: TILE_JUDGE }, { m: -30 }, { m: 80 }, { toGov: 60 }, { m: -80 }, { m: 30 }];
 const CHEATCARDS = [{ pass: 'overcharge' }, { pass: 'overcharge' }, { pass: 'underpay' }, { pass: 'underpay' }, { pass: 'taxDodge' }, { pass: 'taxSkim' }];
 
-function drawCard(S, p, deck) {
+const DECK_NAME = { karma: 'Karma', policy: 'Policy', cheat: 'Cheat' };
+function cardText(card) {
+  if (card.pass) return { overcharge: 'Overcharge card: next time you collect rent you may claim extra with no risk', underpay: 'Underpay card: next time you owe rent you may pay less with no risk', taxDodge: 'Tax Dodge card: your next rent tax is waived', taxSkim: 'Tax Skim card: as government, your next tax collection is doubled' }[card.pass];
+  if (card.m) return card.m > 0 ? 'Collect $' + card.m : 'Pay $' + (-card.m);
+  if (card.toGov !== undefined) return 'Pay $' + card.toGov + ' to the government';
+  if (card.each !== undefined) return card.each > 0 ? 'Collect $' + card.each + ' from every player' : 'Pay $' + (-card.each) + ' to every player';
+  if (card.adv !== undefined) return card.adv === TILE_JUDGE ? 'Advance to the Judge' : 'Advance to Double Down';
+  if (card.prison) return 'Go to Prison';
+  if (card.back) return 'Go back ' + card.back + ' spaces';
+  return 'Gamble';
+}
+function drawCard(S, p, deck, kind) {
   const card = sample(S, deck);
+  if (S.log) L(S, p.id, p.name + ' draws a ' + DECK_NAME[kind] + ' card: ' + cardText(card));
   if (card.pass) { if (p.passes.length < 2) p.passes.push(card.pass); S.stats.passDrawn++; return; }
   if (card.m) { if (card.m > 0) p.cash += card.m; else pay(S, p, -card.m, null); }
   else if (card.toGov !== undefined) pay(S, p, card.toGov, S.gov >= 0 && S.gov !== p.id ? S.players[S.gov] : null);
@@ -302,12 +419,12 @@ function moveTo(S, p, target) { const steps = (target - p.pos + 40) % 40; move(S
 function move(S, p, steps) {
   const np = (p.pos + steps) % 40;
   const lapped = np < p.pos || steps >= 40;
-  if (lapped) { p.cash += lapBonus(S, p); S.stats.lapPaid[p.cls] += lapBonus(S, p); }
+  if (lapped) { p.cash += lapBonus(S, p); S.stats.lapPaid[p.cls] += lapBonus(S, p); L(S, p.id, p.name + ' passes Double Down and collects a $' + lapBonus(S, p) + ' lap bonus'); }
   p.pos = np;
   if (lapped && np !== 0 && S.cfg.passClaims && S.gov < 0) becomeGov(S, p);
   land(S, p);
 }
-function goToPrison(S, p) { p.pos = TILE_PRISON; p.prison = 3; p.doubles = 0; }
+function goToPrison(S, p) { L(S, p.id, p.name + ' goes to Prison'); p.pos = TILE_PRISON; p.prison = 3; p.doubles = 0; }
 
 function buyDecision(S, p, price) {
   price = Math.round(price * perk(S, p, 'priceMult', 1));
@@ -318,35 +435,50 @@ function buy(S, p, i) {
   const price = Math.round(TILES[i].price * S.mods.priceMult * perk(S, p, 'priceMult', 1));
   pay(S, p, price, null); if (p.bankrupt) return;
   S.owner[i] = p.id; S.level[i] = 0; p.ps.bought++;
+  L(S, p.id, p.name + ' buys ' + TILES[i].name + ' for $' + price);
   collectTax(S, p, S.cfg.purchaseTaxMult);
 }
 
+const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', gotoprison: 'Go to Prison', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
+const tileLabel = (i) => TILES[i].name && TILES[i].t !== 'start' ? TILES[i].name : TILE_LABEL[TILES[i].t];
+function strikeOrNot(S, p) {
+  if (p.human) {
+    const g = S.players[S.gov];
+    if (ask(S, { type: 'strike', pid: p.id, prompt: 'Give ' + g.name + ' (government) a strike? They have ' + S.strikes + '/' + S.cfg.strikeLimit[g.cls] + '.', options: [{ id: 'yes', label: 'Give a strike' }, { id: 'no', label: 'Not now' }] }) === 'yes') giveStrike(S);
+  } else giveStrike(S);
+}
 function land(S, p) {
   if (S.over || p.bankrupt) return;
   const t = TILES[p.pos], c = S.cfg;
+  if (S.log) L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos));
   switch (t.t) {
     case 'start':
-      if (S.gov < 0) becomeGov(S, p); else if (S.gov !== p.id) giveStrike(S);
+      if (S.gov < 0) becomeGov(S, p); else if (S.gov !== p.id) strikeOrNot(S, p);
       break;
     case 'judge':
       if (S.gov < 0 && c.judgeClaims) becomeGov(S, p);
-      else if (S.gov >= 0 && S.gov !== p.id) giveStrike(S);
+      else if (S.gov >= 0 && S.gov !== p.id) strikeOrNot(S, p);
       break;
     case 'prop': case 'fact': {
       const o = S.owner[p.pos];
-      if (o < 0) { const price = Math.round(t.price * S.mods.priceMult); if (buyDecision(S, p, price)) buy(S, p, p.pos); }
+      if (o < 0) {
+        const price = Math.round(t.price * S.mods.priceMult * perk(S, p, 'priceMult', 1));
+        if (p.human) {
+          if (p.cash >= price && ask(S, { type: 'buy', pid: p.id, prompt: 'Buy ' + t.name + ' for $' + price + '?', tile: p.pos, price, options: [{ id: 'buy', label: 'Buy for $' + price }, { id: 'skip', label: 'Skip' }] }) === 'buy') buy(S, p, p.pos);
+        } else if (buyDecision(S, p, Math.round(t.price * S.mods.priceMult))) buy(S, p, p.pos);
+      }
       else if (o !== p.id && !S.players[o].bankrupt) {
         const owner = S.players[o];
-        settle(S, p, owner, rentOf(S, p.pos), 'rent');
+        if (p.human || owner.human) settleHuman(S, p, owner, rentOf(S, p.pos)); else settle(S, p, owner, rentOf(S, p.pos), 'rent');
         if (!p.bankrupt) collectTax(S, p);
       }
       break;
     }
     case 'taxpct': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(p.cash * t.pct * S.mods.incomeTaxMult), null); break;
     case 'taxflat': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(t.amt * S.mods.incomeTaxMult), null); break;
-    case 'karma': drawCard(S, p, KARMA); break;
-    case 'policy': drawCard(S, p, POLICYCARDS); break;
-    case 'cheat': drawCard(S, p, CHEATCARDS); break;
+    case 'karma': drawCard(S, p, KARMA, 'karma'); break;
+    case 'policy': drawCard(S, p, POLICYCARDS, 'policy'); break;
+    case 'cheat': drawCard(S, p, CHEATCARDS, 'cheat'); break;
     case 'gotoprison': goToPrison(S, p); break;
   }
 }
@@ -363,6 +495,8 @@ function tryBuyout(S, p) {
     const q = S.owner[gap]; if (q < 0 || S.players[q].bankrupt || S.level[gap] > 0) continue;
     const offer = Math.round(TILES[gap].price * tm);
     if (p.cash - offer < c.buyReserve) continue;
+    if (S.players[q].human && ask(S, { type: 'sell', pid: q, prompt: p.name + ' offers $' + offer + ' for ' + TILES[gap].name + ' (list price $' + TILES[gap].price + ') to complete a set.', tile: gap, options: [{ id: 'accept', label: 'Sell for $' + offer }, { id: 'decline', label: 'Decline' }] }) !== 'accept') continue;
+    L(S, p.id, p.name + ' buys ' + TILES[gap].name + ' from ' + S.players[q].name + ' for $' + offer);
     p.cash -= offer; S.players[q].cash += offer; S.owner[gap] = p.id; S.stats.trades++; p.ps.trades++; return;
   }
 }
@@ -388,17 +522,74 @@ function tryBuild(S, p) {
 }
 const roll = (S) => { const a = 1 + Math.floor(S.R() * 6), b = 1 + Math.floor(S.R() * 6); return [a + b, a === b]; };
 
+function turnHuman(S, p) {
+  const c = S.cfg;
+  for (let guard = 0; guard < 40; guard++) {
+    const opts = [];
+    if (S.gov !== p.id) {
+      for (let g = 0; g < 8; g++) if (hasSet(S, p.id, g)) for (const i of GROUP_TILES[g]) if (S.level[i] < c.maxOffice) {
+        const cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult);
+        if (p.cash >= cost) opts.push({ id: 'build:' + i, label: 'Open an office on ' + TILES[i].name + ' ($' + cost + ')', tile: i });
+      }
+    }
+    if (c.tradeMult != null) for (let g = 0; g < 8; g++) {
+      const tiles = GROUP_TILES[g];
+      if (tiles.filter((i) => S.owner[i] === p.id).length !== tiles.length - 1) continue;
+      const gap = tiles.find((i) => S.owner[i] !== p.id), q = S.owner[gap];
+      if (q < 0 || S.players[q].bankrupt || S.level[gap] > 0) continue;
+      const offer = Math.round(TILES[gap].price * c.tradeMult);
+      if (p.cash >= offer) opts.push({ id: 'buyout:' + gap, label: 'Offer $' + offer + ' to ' + S.players[q].name + ' for ' + TILES[gap].name + ' (completes your set)', tile: gap });
+    }
+    const fine = Math.round(c.prisonFine * S.mods.prisonMult);
+    if (p.prison > 0) { opts.push({ id: 'payout', label: 'Pay $' + fine + ' to leave Prison' }); opts.push({ id: 'roll', label: 'Roll for doubles to leave Prison (' + p.prison + ' tries left)' }); }
+    else opts.push({ id: 'roll', label: 'Roll the dice' });
+    const a = ask(S, { type: 'turn', pid: p.id, prompt: p.name + ', your turn.', options: opts });
+    if (a === 'roll') break;
+    if (a === 'payout') { L(S, p.id, p.name + ' pays $' + fine + ' to leave Prison'); pay(S, p, fine, null); if (p.bankrupt) return; p.prison = 0; continue; }
+    if (a.startsWith('build:')) {
+      const i = +a.slice(6), g = TILES[i].g, cost = Math.round(OFFICE_COST[g] * c.officeCostScale * S.mods.officeCostMult);
+      pay(S, p, cost, null); S.level[i]++; S.stats.offices++; p.ps.offices++; L(S, p.id, p.name + ' opens an office (hidden from the others)');
+      if (p.bankrupt) return; continue;
+    }
+    if (a.startsWith('buyout:')) {
+      const gap = +a.slice(7), q = S.owner[gap], offer = Math.round(TILES[gap].price * c.tradeMult);
+      if (S.players[q].human && ask(S, { type: 'sell', pid: q, prompt: p.name + ' offers $' + offer + ' for ' + TILES[gap].name + ' (list price $' + TILES[gap].price + ') to complete a set.', tile: gap, options: [{ id: 'accept', label: 'Sell for $' + offer }, { id: 'decline', label: 'Decline' }] }) !== 'accept') { L(S, q, S.players[q].name + ' declines the offer'); continue; }
+      L(S, p.id, p.name + ' buys ' + TILES[gap].name + ' from ' + S.players[q].name + ' for $' + offer);
+      p.cash -= offer; S.players[q].cash += offer; S.owner[gap] = p.id; S.stats.trades++; p.ps.trades++;
+    }
+  }
+  let doublesInRow = 0;
+  for (;;) {
+    if (S.over || p.bankrupt) return;
+    const [total, dbl] = roll(S);
+    L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
+    if (p.prison > 0) {
+      const fine = Math.round(c.prisonFine * S.mods.prisonMult);
+      if (dbl) { p.prison = 0; move(S, p, total); return; }
+      p.prison--;
+      if (p.prison === 0) { L(S, p.id, p.name + ' serves the sentence and pays $' + fine); pay(S, p, fine, null); if (!p.bankrupt) move(S, p, total); }
+      return;
+    }
+    if (dbl) { doublesInRow++; if (doublesInRow === 3) { goToPrison(S, p); return; } }
+    move(S, p, total);
+    if (S.over || p.bankrupt || p.prison > 0 || !dbl) return;
+    ask(S, { type: 'again', pid: p.id, prompt: 'Doubles! Roll again.', options: [{ id: 'roll', label: 'Roll again' }] });
+  }
+}
+
 function tryBribe(S, p) {                       // class perk: pay the bank to wipe a strike off your own government
   const cost = perk(S, p, 'bribe', 0);
   if (!cost || S.gov !== p.id || S.strikes < 1) return;
   if (S.strikes >= S.cfg.strikeLimit[p.cls] - 1 && p.cash > cost + 300) { p.cash -= cost; S.strikes--; S.stats.bribes++; p.ps.bribes++; }
 }
 function turn(S, p) {
+  if (p.human) return turnHuman(S, p);
   tryBribe(S, p); tryBuyout(S, p); tryBuild(S, p);
   let doublesInRow = 0;
   for (;;) {
     if (S.over || p.bankrupt) return;
     const [total, dbl] = roll(S);
+    if (S.log) L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
     if (p.prison > 0) {
       const fine = Math.round(S.cfg.prisonFine * S.mods.prisonMult);
       if (dbl) { p.prison = 0; move(S, p, total); return; }
@@ -417,27 +608,51 @@ function newStats() {
   return { bankrupt: [], strikes: 0, govTerms: 0, govEnds: 0, taxIncome: 0, trades: 0, offices: 0, leviesPaid: 0,
     bribes: 0, passDrawn: 0, passUsed: 0, passNet: { poor: 0, middle: 0, rich: 0 }, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, middle: 0, rich: 0 }, lapPaid: { poor: 0, middle: 0, rich: 0 } };
 }
-function playGame(cfgIn, classes, seed) {
+function setupGame(cfgIn, classes, seed, meta) {
+  meta = meta || {};
   const cfg = Object.assign({}, DEFAULT_CFG, cfgIn);
   if (!cfg.rentTable) cfg.rentTable = makeRentTable(cfg.rentScale, cfg.officeMult[1]);
   const S = { cfg, R: rng(seed), round: 0, owner: new Array(40).fill(-1), level: new Array(40).fill(0), gov: -1, strikes: 0,
-    mods: newMods(), players: [], stats: newStats(), over: false };
-  classes.forEach((cls, i) => S.players.push({ id: i, cls, cash: cfg.start[cls] + cfg.seatBonus * i, pos: 0, prison: 0, bankrupt: false, passes: [], ps: { bought: 0, offices: 0, trades: 0, bribes: 0, rentIn: 0, rentOut: 0, taxPaid: 0, taxIn: 0 }, govRounds: 0, govCheatRate: cheatRates(S, { cls })[1] }));
+    mods: newMods(), players: [], stats: newStats(), over: false, answers: [], ai: 0, log: null, nw: { 10: null, 20: null } };
+  classes.forEach((cls, i) => S.players.push({ id: i, name: (meta.names && meta.names[i]) || 'P' + (i + 1), human: !!(meta.humans && meta.humans[i]), cls, cash: cfg.start[cls] + cfg.seatBonus * i, pos: 0, prison: 0, bankrupt: false, passes: [], ps: { bought: 0, offices: 0, trades: 0, bribes: 0, rentIn: 0, rentOut: 0, taxPaid: 0, taxIn: 0 }, govRounds: 0, govCheatRate: cheatRates(S, { cls })[1] }));
+  return S;
+}
+function runLoop(S) {
+  const cfg = S.cfg;
   if (cfg.startGov) becomeGov(S, S.players[Math.floor(S.R() * S.players.length)]);
-  const nw = { 10: null, 20: null };
-  let rounds = 0, govAt = [];
+  S.rounds = 0;
   for (S.round = 1; S.round <= cfg.rounds && !S.over; S.round++) {
     for (const p of S.players) { if (p.bankrupt || S.over) continue; turn(S, p); }
     if (S.gov >= 0) S.players[S.gov].govRounds++;
-    rounds = S.round;
-    if (S.round === 10 || S.round === 20) nw[S.round] = S.players.map((q) => (q.bankrupt ? 0 : netWorth(S, q)));
+    S.rounds = S.round;
+    if (S.round === 10 || S.round === 20) S.nw[S.round] = S.players.map((q) => (q.bankrupt ? 0 : netWorth(S, q)));
   }
+}
+function finishGame(S) {
+  const classes = S.players.map((q) => q.cls), nw = S.nw, rounds = S.rounds;
   const live = alive(S);
   const worth = S.players.map((q) => (q.bankrupt ? -1 : netWorth(S, q)));
   let w = 0; worth.forEach((x, i) => { if (x > worth[w]) w = i; });
   const sets = GROUP_TILES.filter((ts) => S.owner[ts[0]] >= 0 && ts.every((i) => S.owner[i] === S.owner[ts[0]])).length;
   return { winner: w, winnerCls: classes[w], earlyEnd: live.length <= 1, rounds, worth, classes, govEnd: S.gov, govEndCls: S.gov >= 0 ? classes[S.gov] : null,
     govRounds: S.players.map((q) => q.govRounds), nw, sets, ps: S.players.map((q) => ({ ...q.ps, props: S.owner.filter((o) => o === q.id).length, offs: S.level.reduce((a, l, i) => a + (S.owner[i] === q.id ? l : 0), 0) })), stats: S.stats, seatWinner: w };
+}
+function playGame(cfgIn, classes, seed) {
+  const S = setupGame(cfgIn, classes, seed);
+  runLoop(S);
+  return finishGame(S);
+}
+
+// ---------------------------------------------------------------- interactive API (demo)
+// replay(): re-runs the seeded game from the start with the stored human answers. Returns the state at the first
+// point where a human must decide ({S, pending}) or, when the game is over, pending = null and S.result is set.
+function replay(cfgIn, classes, seed, meta, answers) {
+  const S = setupGame(cfgIn, classes, seed, meta);
+  S.answers = answers || []; S.ai = 0; S.log = [];
+  let pending = null;
+  try { runLoop(S); } catch (e) { if (e instanceof NeedInput) pending = e.req; else throw e; }
+  if (!pending) S.result = finishGame(S);
+  return { S, pending };
 }
 
 function makeRentTable(scale = 3, officeMult = 18, step = 5) {
@@ -450,4 +665,4 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { BRANDS, makeRentTable, playGame, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };

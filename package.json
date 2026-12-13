@@ -4,7 +4,7 @@
   "description": "Rules engine and balance simulations for the Double Down board game",
   "private": true,
   "scripts": {
-    "test": "node --test tests/balance.test.js",
+    "test": "node --test tests/balance.test.js tests/replay.test.js",
     "report": "node tests/report.js r1_three_class 40000",
     "report:two-class": "node tests/report.js r2_poor_rich 40000",
     "tune": "node src/tune.js r1_three_class",
