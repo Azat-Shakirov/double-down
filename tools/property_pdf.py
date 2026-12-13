@@ -18,7 +18,7 @@ st = [('BACKGROUND', (0, 0), (-1, 0), colors.black), ('TEXTCOLOR', (0, 0), (-1, 
 for i, r in enumerate(rows, 1):
     st += [('TEXTCOLOR', (1, i), (1, i), colors.HexColor(COL[r[1]])), ('FONTNAME', (1, i), (1, i), 'Helvetica-Bold')]
 t.setStyle(TableStyle(st))
-cls = [['', 'Poor', 'Middle', 'Rich'], ['Start cash', '$700', '$1,200', '$1,250'], ['Lap bonus', '$300', '$180', '$170'],
+cls = [['', 'Poor', 'Middle', 'Rich'], ['Start cash', '$650', '$1,200', '$1,250'], ['Lap bonus', '$300', '$180', '$170'],
        ['Tax per rent paid', '$0', '$10', '$20'], ['Strikes to lose government', '2', '3', '2']]
 t2 = Table(cls, colWidths=[170, 90, 90, 90])
 t2.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.black), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white), ('GRID', (0, 0), (-1, -1), 0.25, colors.grey), ('FONTSIZE', (0, 0), (-1, -1), 9)]))

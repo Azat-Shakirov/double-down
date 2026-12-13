@@ -78,3 +78,40 @@ OPEN ITEMS:
 - Decide classes (two vs three), class perks, vacancy rule, policy list, commit rewrite.
 - Update docs/RESULTS.md if the rules change.
 ---
+
+---
+DATE: 2026-12-13 23:40
+SESSION SUMMARY: Fixed three play-test issues (policy deck, bankruptcy transfer, police corner), retuned balance, made the demo single-player and Vercel-ready.
+
+TASKS ASSIGNED:
+- Policy cards should only be policy cards like the government's, not send you somewhere.
+- When a bot cannot pay rent, its assets must go to the owner (the log said so but nothing transferred).
+- Landing on prison should not put you in prison.
+- Make it compatible with Vercel; one player only for now; push.
+
+ACTIONS TAKEN:
+- Policy deck: replaced the "Advance to the Judge" card with a money law and gave every card a law name; movement and prison stay in the Karma deck.
+- Bankruptcy: pay() no longer sells everything to the bank when the debt to a player cannot be covered; goBankrupt() sells offices at half price, then the creditor takes cash and properties; the log lists them.
+- Tile 30 (officer icon) renamed police and made inert.
+- Balance suite failed after these changes (poor won 36.9% in 3p, 55.4% in 2p). Retuned with src/tune.js: three-class poor start 700 -> 650; poor/rich-only 700/1250/seat 50 -> 600/1250/seat 70. Updated DEFAULT_CFG, recommended.json, docs/RESULTS.md, PDF, demo text.
+- tests/rules.test.js added (5 tests); npm test 19/19 pass.
+- Demo: setup now has one human (seat 1) and 1 to 3 bots; hot-seat code kept in the engine and UI but unreachable. Added inline favicon.
+- Vercel: vercel.json (buildCommand node tools/build-demo.js, outputDirectory demo), .vercelignore, build script. Verified by running the build command, serving demo/ over HTTP and playing a full game in headless Chrome (no console errors). Not deployed or tested on Vercel itself.
+
+DECISIONS MADE:
+- Interpreted "policy cards like the government's" as: the Policy tile draws named laws that only move money, no movement — WHY: smallest change that matches the report; alternative (tile applies a real government policy) would change government strength and needs a balance run. Awaiting user confirmation.
+- Interpreted "landing on prison" as the officer corner (tile 30) which used to jail; tile 10 (Prison) never jailed — WHY: the engine has no other jailing on landing. Karma "Go to Prison" card and three doubles still jail.
+- A debtor who can cover a debt by selling to the bank still does so and survives — WHY: keeps the old survival rule; only a debt that is unpayable even then transfers assets.
+- Retuned poor start instead of reverting rule fixes — WHY: the fixes are correct per the user; balance targets are unchanged.
+
+ISSUES ENCOUNTERED:
+- Balance tests 1 and 2 failed after the fixes — RESOLUTION: retuned (above); 19/19 pass.
+- 404 in the console over HTTP — RESOLUTION: missing favicon; added inline icon.
+- Commit ba0296e has the wrong author identity — UNRESOLVED: needs history rewrite and force-push, awaiting approval.
+- Middle vs rich still barely differ — UNRESOLVED: awaiting user's choice.
+- Not verified on a real Vercel deployment — UNRESOLVED: user to connect the repo to Vercel and report.
+
+OPEN ITEMS:
+- What should the police corner do now? Confirm the Policy-deck interpretation.
+- Re-enable multiple humans later (engine ready; setup toggle and curtain flow exist).
+---

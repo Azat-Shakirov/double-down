@@ -2,7 +2,7 @@
 
 ## Round 3: rent-only tax, round numbers, middle vs rich
 - Rent-only tax drops the government holder's edge to about +5 pts (3p +4.9, 4p +4.7), from about +6 with half-rate purchase tax and +9 with full purchase tax.
-- Three-class tune (poor lap fixed at $300, poor pays Income Tax tiles): start 700/1200/1250, lap 300/180/170, seat bonus $60. Win rates 3p 34.3/33.8/31.9, 4p 24.5/26.0/24.5.
+- Three-class tune (poor lap fixed at $300, poor pays Income Tax tiles): start 650/1200/1250, lap 300/180/170, seat bonus $60. Win rates 3p 34.2/34.3/31.5, 4p 23.5/26.3/25.3 (retuned after the bankruptcy-transfer, policy-deck and police-corner fixes; before them the poor start was 700).
 - Poor/rich-only tune: start 700/1250, lap 300/170, seat $50. Win rates 2p 51.3/48.7, 3p 34.4/32.2, 4p 24.7/25.3.
 - Middle and rich are nearly identical under rent-only tax (6.6 vs 6.4 properties, 1.3 offices each, about $835 rent income each; tax paid $26 vs $61 per game).
 - Money perks (rich office -30%, $100 strike bribe, middle -10% price, cheaper buyouts) barely change class behaviour because bots play every class the same way. Distinct strategies need class-specific actions, which only playtests can validate.
@@ -18,3 +18,9 @@
 - Seat order: seat 1 wins about 38% vs 29% for seat 3 (3p) without compensation; later-seat cash bonus fixes it.
 - Cheating: player break-even at a 33% catch rate (EV = d*(1-3c)), government at 20% (EV = d*(1-5c), plus a strike). Simulation matches (about 31%).
 - Government seat is vacant about 50% of rounds under the Start-only rule (landing on one tile, about 7% per round with 3 players).
+
+## Rule fixes after play-testing (2026-12-13)
+- Bankruptcy to a player now transfers cash and properties to the creditor (offices are sold at half price first). A debtor who can cover the debt by selling to the bank still does so and survives.
+- The Policy deck holds only named laws that move money; movement cards stay in the Karma deck.
+- The police corner (tile 30) no longer sends anyone to prison. Prison is reached by the Karma card or three doubles.
+- Poor/rich-only package retuned to start 600/1250, lap 300/170, seat bonus $70.

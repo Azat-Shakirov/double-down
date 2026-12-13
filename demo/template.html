@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Double Down</title>
-<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. Players buy brand-and-state properties, take the government seat on the Start tile, collect rent tax, and can bluff about hidden offices or underpay rent. Hot-seat for 1 to 4 humans with bots, black and yellow board, rulebook and undo.">
+<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. Players buy brand-and-state properties, take the government seat on the Start tile, collect rent tax, and can bluff about hidden offices or underpay rent. One human against 1 to 3 bots, black and yellow board, rulebook and undo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23ffcc00%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-weight=%27900%27 text-anchor=%27middle%27 font-family=%27Georgia,serif%27%3Ed%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -149,16 +150,15 @@ function renderSetup() {
       <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
     ${rows.map((r, i) => `<div class="prow"><span class="tok" style="--pc:${PCOL[i]};width:26px;height:26px;font-size:13px;border-width:2px">${i + 1}</span>
       <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
-      <div class="seg" role="group" aria-label="Player ${i + 1} type"><button data-h="${i}:1" class="${r.human ? 'on' : ''}">Human</button><button data-h="${i}:0" class="${r.human ? '' : 'on'}">Bot</button></div>
+      <span class="pill" style="justify-self:end">${i === 0 ? 'You' : 'Bot'}</span>
       <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="middle"${r.cls === 'middle' ? ' selected' : ''}>Middle</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
-    <div class="cls"><span><b>Poor</b> starts with $700, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
-    <p class="hint">Humans take turns on this device. When two or more humans play, a screen asks you to pass the device before each private decision.</p>
+    <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
+    <p class="hint">One human (you) against bots. Seat 1 moves first; each later seat starts with $60 more.</p>
     <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
     <div class="err" id="serr"></div>
   </div></div>`;
   document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
-  document.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { readSetup(); const [i, v] = b.dataset.h.split(':'); setup.rows[+i].human = v === '1'; const nm = setup.rows[+i].name; if (!setup.rows[+i].human && /^Player|^P\d/.test(nm)) setup.rows[+i].name = BOTNAMES[+i]; else if (setup.rows[+i].human && /Bot$/.test(nm)) setup.rows[+i].name = 'Player ' + (+i + 1); renderSetup(); });
-  $('go').onclick = () => { readSetup(); const r = setup.rows.slice(0, setup.n); if (!r.some((x) => x.human)) { $('serr').textContent = 'Make at least one player human.'; return; } start(r); };
+  $('go').onclick = () => { readSetup(); start(setup.rows.slice(0, setup.n).map((r, i) => ({ ...r, human: i === 0 }))); };
   $('rules').onclick = () => { showRules = true; renderModal(); };
 }
 function readSetup() { for (let i = 0; i < setup.n; i++) { const a = $('nm' + i), b = $('cl' + i); if (a) setup.rows[i].name = (a.value.trim() || 'P' + (i + 1)); if (b) setup.rows[i].cls = b.value; } }
@@ -224,7 +224,7 @@ function boardHTML(S, vis) {
     else if (t.t === 'start') { cls += ' corner'; inner = 'DOUBLE DOWN<small>government seat · lap bonus</small>'; title = 'Land here to become the government, or to strike the current one.'; }
     else if (t.t === 'prison') { cls += ' corner'; inner = 'PRISON<small>just visiting</small>'; }
     else if (t.t === 'judge') { cls += ' corner'; inner = 'JUDGE<small>strike the government</small>'; title = 'Land here to strike the current government.'; }
-    else if (t.t === 'gotoprison') { cls += ' corner'; inner = 'GO TO PRISON'; }
+    else if (t.t === 'police') { cls += ' corner'; inner = 'POLICE<small>nothing happens</small>'; }
     else if (t.t === 'karma') { cls += ' deck karma'; inner = 'KARMA'; }
     else if (t.t === 'policy') { cls += ' deck policy'; inner = 'POLICY'; }
     else if (t.t === 'cheat') { cls += ' deck cheat'; inner = 'CHEAT<small>free cheat card</small>'; }
@@ -298,7 +298,7 @@ function renderModal() {
   <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent.</li></ul>
   <h3>Government</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw two policies and apply one. You cannot open offices while in office.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. When the seat empties a caretaker policy is drawn at random.</li></ul>
   <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
-  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$700</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
+  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
   <p class="hint">Each seat after the first starts with $60 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
   <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
   <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;

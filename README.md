@@ -32,7 +32,7 @@ Add a `test(...)` block to `tests/balance.test.js` (or a new `tests/*.test.js`; 
 
 ## Playable demo
 
-`demo/index.html` is a single self-contained page (hot-seat for 1 to 4 humans, the rest bots). It is built from the engine:
+`demo/index.html` is a single self-contained page (one human against 1 to 3 bots; the engine still supports several humans). It is built from the engine:
 
 ```
 npm run build:demo     # inlines src/engine.js into demo/template.html -> demo/index.html

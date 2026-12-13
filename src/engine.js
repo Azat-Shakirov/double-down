@@ -44,7 +44,7 @@ const TILES = [
   { t: 'judge' },
   P('Maryland', 4, 210), { t: 'policy' }, P('Virginia', 4, 220), P('Pennsylvania', 4, 240), F('Cement'),
   P('Nevada', 5, 260), { t: 'karma' }, P('Utah', 5, 270), P('Colorado', 5, 280),
-  { t: 'gotoprison' },
+  { t: 'police' },
   P('Connecticut', 6, 290), P('New Jersey', 6, 300), { t: 'karma' }, P('Massachusetts', 6, 320), F('Steel'), { t: 'cheat' },
   P('New York', 7, 360), { t: 'taxflat', amt: 75 }, P('California', 7, 400),
 ];
@@ -55,7 +55,7 @@ const TILE_JUDGE = 20, TILE_PRISON = 10;
 // ---------------------------------------------------------------- default config (everything tunable lives here)
 const DEFAULT_CFG = {
   rounds: 30,
-  start: { poor: 700, middle: 1200, rich: 1250 },
+  start: { poor: 650, middle: 1200, rich: 1250 },
   lap: { poor: 300, middle: 180, rich: 170 },
   tax: { poor: 0, middle: 10, rich: 20 },               // per taxed transaction, paid to government
   strikeLimit: { poor: 2, middle: 3, rich: 2 },
@@ -127,9 +127,16 @@ function liquidate(S, p, need) {
   }
 }
 
+function assetValue(S, p) {              // cash plus what a forced sale to the bank would raise (properties and offices at half price)
+  let v = p.cash;
+  for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) v += TILES[i].price / 2 + (TILES[i].t === 'prop' ? S.level[i] * Math.round(OFFICE_COST[TILES[i].g] * S.cfg.officeCostScale) / 2 : 0);
+  return v;
+}
 function pay(S, p, amt, to) {            // to = player or null (bank). returns true if fully paid
   if (amt <= 0) return true;
-  if (p.cash < amt) liquidate(S, p, amt);
+  // A debtor may sell assets to the bank at half price to stay afloat. If even that cannot cover a debt owed to a player,
+  // nothing is sold: the debtor goes bankrupt and the creditor takes the cash and the properties.
+  if (p.cash < amt && (!to || assetValue(S, p) >= amt)) liquidate(S, p, amt);
   if (p.cash >= amt) { p.cash -= amt; if (to) to.cash += amt; return true; }
   goBankrupt(S, p, to);
   return false;
@@ -137,7 +144,11 @@ function pay(S, p, amt, to) {            // to = player or null (bank). returns 
 
 function goBankrupt(S, p, to) {
   p.bankrupt = true;
-  L(S, p.id, p.name + ' is bankrupt' + (to ? ' (assets go to ' + to.name + ')' : ' (assets return to the bank)'));
+  for (let i = 0; i < 40; i++) if (S.owner[i] === p.id && S.level[i] > 0) {   // offices are sold to the bank at half price
+    p.cash += S.level[i] * Math.round(OFFICE_COST[TILES[i].g] * S.cfg.officeCostScale) / 2; S.level[i] = 0;
+  }
+  const props = []; for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) props.push(TILES[i].name);
+  if (S.log) L(S, p.id, p.name + ' is bankrupt' + (to ? ': ' + to.name + ' takes $' + Math.round(p.cash) + (props.length ? ' and ' + props.length + ' propert' + (props.length === 1 ? 'y' : 'ies') + ' (' + props.join(', ') + ')' : '') : '; everything returns to the bank'));
   if (to) to.cash += p.cash;
   p.cash = 0;
   for (let i = 0; i < 40; i++) if (S.owner[i] === p.id) { S.owner[i] = to ? to.id : -1; S.level[i] = 0; }
@@ -389,11 +400,12 @@ function settleTax(S, payer, gov, amt) {
 
 // ---------------------------------------------------------------- cards (EV~0 placeholders until real card text exists)
 const KARMA = [{ m: 100 }, { m: 50 }, { m: 150 }, { m: -100 }, { m: -50 }, { m: -150 }, { adv: 0 }, { prison: 1 }, { each: 20 }, { each: -20 }, { back: 3 }, { m: 60 }];
-const POLICYCARDS = [{ m: 60 }, { m: -60 }, { toGov: 40 }, { m: 40 }, { adv: TILE_JUDGE }, { m: -30 }, { m: 80 }, { toGov: 60 }, { m: -80 }, { m: 30 }];
+const POLICYCARDS = [{ m: 60, n: 'Infrastructure bill' }, { m: -60, n: 'Property levy' }, { toGov: 40, n: 'Licence fee' }, { m: 40, n: 'Tax rebate' }, { m: -50, n: 'Compliance audit' }, { m: -30, n: 'Inspection fee' }, { m: 80, n: 'Subsidy' }, { toGov: 60, n: 'Permit fee' }, { m: -80, n: 'Emergency levy' }, { m: 30, n: 'Small business grant' }];  // laws only: money, never movement
 const CHEATCARDS = [{ pass: 'overcharge' }, { pass: 'overcharge' }, { pass: 'underpay' }, { pass: 'underpay' }, { pass: 'taxDodge' }, { pass: 'taxSkim' }];
 
 const DECK_NAME = { karma: 'Karma', policy: 'Policy', cheat: 'Cheat' };
 function cardText(card) {
+  if (card.n) return card.n + ': ' + cardText({ ...card, n: undefined });
   if (card.pass) return { overcharge: 'Overcharge card: next time you collect rent you may claim extra with no risk', underpay: 'Underpay card: next time you owe rent you may pay less with no risk', taxDodge: 'Tax Dodge card: your next rent tax is waived', taxSkim: 'Tax Skim card: as government, your next tax collection is doubled' }[card.pass];
   if (card.m) return card.m > 0 ? 'Collect $' + card.m : 'Pay $' + (-card.m);
   if (card.toGov !== undefined) return 'Pay $' + card.toGov + ' to the government';
@@ -442,7 +454,7 @@ function buy(S, p, i) {
   collectTax(S, p, S.cfg.purchaseTaxMult);
 }
 
-const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', gotoprison: 'Go to Prison', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
+const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', police: 'the Police corner', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
 const tileLabel = (i) => TILES[i].name && TILES[i].t !== 'start' ? TILES[i].name : TILE_LABEL[TILES[i].t];
 function strikeOrNot(S, p) {
   if (p.human) {
@@ -482,7 +494,7 @@ function land(S, p) {
     case 'karma': drawCard(S, p, KARMA, 'karma'); break;
     case 'policy': drawCard(S, p, POLICYCARDS, 'policy'); break;
     case 'cheat': drawCard(S, p, CHEATCARDS, 'cheat'); break;
-    case 'gotoprison': goToPrison(S, p); break;
+    case 'police': break;                       // corner tile: nothing happens (prison is reached only by a Karma card or three doubles)
   }
 }
 
@@ -668,4 +680,4 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { _t: { setupGame, pay, land, POLICYCARDS, KARMA, assetValue }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };

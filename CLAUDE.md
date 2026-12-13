@@ -87,13 +87,15 @@ OPEN ITEMS:
 **Layout:**
 - `src/engine.js` rules engine (board, classes, government, strikes, cheating, decks). `src/sim.js` Monte Carlo batches. `src/tune.js` balance tuner.
 - `config/` tuned configs, `recommended.json`, `property_table.csv`. `tools/` generators (property table CSV/PDF). `docs/` results and printable tables.
-- `tests/balance.test.js` regression suite (`npm test`, about 50 s). `npm run report` prints the balance report.
+- `tests/balance.test.js` regression suite, `tests/replay.test.js` interactive suite, `tests/rules.test.js` rule-fix tests (`npm test`, about 60 s). Vercel: `vercel.json` builds `demo/` with `node tools/build-demo.js`. `npm run report` prints the balance report.
 
 **Game rules fixed by the user (do not change without asking):**
 - Government is taken by landing on Start (Double Down); collects tax and applies one policy; cannot build offices while government. Another player landing on Start or Judge may give 1 strike. Strikes to lose the seat: poor 2, middle 3, rich 2.
 - Tax applies to rent only (no purchase tax). Poor pays $0 rent tax but pays the 10% and $75 income-tax tiles; middle $10; rich $20.
 - Poor lap bonus is $300. One office per property. Cheat Pass cards allow one specific cheat without punishment. False accusation: challenger pays the victim $100.
 - 40-tile board, 30 rounds (or bankruptcy, whichever first). Keep all prices and rents round (170/180, never 175).
+- Bankruptcy: a debt to a player that cannot be covered even by selling everything to the bank transfers cash and properties to that player (offices sold at half price first). The Policy deck holds only named laws that move money (no movement cards). The police corner (tile 30) is inert; prison comes only from the Karma card or three doubles.
+- The demo is single-player for now (one human, bots for the rest); the engine still supports several humans.
 - Properties are US brands in US states: each colour set is one brand whose logo colour matches the tile colour, every state used once.
 
 **Key constraints:** balance is judged by simulation, not by feel. Target: class win rates within about 3 points of equal; government lift (win-rate gain from holding the seat) under about 6.5. Any rule or number change must keep `npm test` green or update the tests deliberately and record why.
