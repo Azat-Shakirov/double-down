@@ -1,23 +1,23 @@
-Set,Property,Price,Rent,Set rent,Office cost,Office rent
-Green,Software,60,10,20,150,180
-Green,Info Tech,60,10,20,150,180
-Teal,Cyber Sec,100,20,40,150,360
-Teal,AI Lab,110,20,40,150,360
-Teal,Data,120,25,50,150,450
-Purple,Banking,130,25,50,300,450
-Purple,Insurance,140,30,60,300,540
-Purple,Investment,160,35,70,300,630
-Brown,Engineering,180,40,80,300,720
-Brown,Design,190,40,80,300,720
-Brown,Manufac,200,45,90,300,810
-Orange,E-Comm,210,50,100,450,900
-Orange,Supply,220,50,100,450,900
-Orange,Trade,240,60,120,450,1080
-Magenta,Graphics,260,65,130,450,1170
-Magenta,Advertising,270,70,140,450,1260
-Magenta,Media,280,70,140,450,1260
-Red,HR,290,75,150,600,1350
-Red,Legal,300,80,160,600,1440
-Red,Consulting,320,85,170,600,1530
-Yellow,Strategy,360,105,210,600,1890
-Yellow,IQ,400,120,240,600,2160
+Tile,Color,Brand,State,Price,Rent,Set rent,Office cost,Office rent
+1,Green,Starbucks,Oregon,60,10,20,150,180
+3,Green,Starbucks,Washington,60,10,20,150,180
+6,Teal,Walmart,Arkansas,100,20,40,150,360
+7,Teal,Walmart,Oklahoma,110,20,40,150,360
+9,Teal,Walmart,Texas,120,25,50,150,450
+11,Purple,FedEx,Indiana,130,25,50,300,450
+13,Purple,FedEx,Michigan,140,30,60,300,540
+14,Purple,FedEx,Ohio,160,35,70,300,630
+16,Brown,UPS,Alabama,180,40,80,300,720
+18,Brown,UPS,North Carolina,190,40,80,300,720
+19,Brown,UPS,Georgia,200,45,90,300,810
+21,Orange,Home Depot,Maryland,210,50,100,450,900
+23,Orange,Home Depot,Virginia,220,50,100,450,900
+24,Orange,Home Depot,Pennsylvania,240,60,120,450,1080
+26,Magenta,T-Mobile,Nevada,260,65,130,450,1170
+28,Magenta,T-Mobile,Utah,270,70,140,450,1260
+29,Magenta,T-Mobile,Colorado,280,70,140,450,1260
+31,Red,Coca-Cola,Connecticut,290,75,150,600,1350
+32,Red,Coca-Cola,New Jersey,300,80,160,600,1440
+34,Red,Coca-Cola,Massachusetts,320,85,170,600,1530
+37,Yellow,McDonald's,New York,360,105,210,600,1890
+39,Yellow,McDonald's,California,400,120,240,600,2160

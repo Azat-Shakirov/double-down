@@ -14,21 +14,23 @@ function rng(seed) {
 // ---------------------------------------------------------------- board (read from the image, clockwise from Start)
 const GROUPS = ['green', 'teal', 'purple', 'brown', 'orange', 'magenta', 'red', 'yellow'];
 const OFFICE_COST = [50, 50, 100, 100, 150, 150, 200, 200];
-const P = (name, g, price) => ({ t: 'prop', name, g, price });
+// Each colour set is one brand (logo colour = tile colour) in one US region; every state appears once.
+const BRANDS = ['Starbucks', 'Walmart', 'FedEx', 'UPS', 'Home Depot', 'T-Mobile', 'Coca-Cola', "McDonald's"];
+const P = (state, g, price) => ({ t: 'prop', name: BRANDS[g] + ' ' + state, brand: BRANDS[g], state, g, price });
 const F = (name) => ({ t: 'fact', name, price: 200 });
 const TILES = [
   { t: 'start', name: 'Double Down' },
-  P('Software', 0, 60), { t: 'karma' }, P('Info Tech', 0, 60), { t: 'taxpct', pct: 0.10 }, F('Coal'),
-  P('Cyber Sec', 1, 100), P('AI Lab', 1, 110), { t: 'policy' }, P('Data', 1, 120),
+  P('Oregon', 0, 60), { t: 'karma' }, P('Washington', 0, 60), { t: 'taxpct', pct: 0.10 }, F('Coal'),
+  P('Arkansas', 1, 100), P('Oklahoma', 1, 110), { t: 'policy' }, P('Texas', 1, 120),
   { t: 'prison' },
-  P('Banking', 2, 130), { t: 'cheat' }, P('Insurance', 2, 140), P('Investment', 2, 160), F('Copper'),
-  P('Engineering', 3, 180), { t: 'karma' }, P('Design', 3, 190), P('Manufac', 3, 200),
+  P('Indiana', 2, 130), { t: 'cheat' }, P('Michigan', 2, 140), P('Ohio', 2, 160), F('Copper'),
+  P('Alabama', 3, 180), { t: 'karma' }, P('North Carolina', 3, 190), P('Georgia', 3, 200),
   { t: 'judge' },
-  P('E-Comm', 4, 210), { t: 'policy' }, P('Supply', 4, 220), P('Trade', 4, 240), F('Cement'),
-  P('Graphics', 5, 260), { t: 'karma' }, P('Advertising', 5, 270), P('Media', 5, 280),
+  P('Maryland', 4, 210), { t: 'policy' }, P('Virginia', 4, 220), P('Pennsylvania', 4, 240), F('Cement'),
+  P('Nevada', 5, 260), { t: 'karma' }, P('Utah', 5, 270), P('Colorado', 5, 280),
   { t: 'gotoprison' },
-  P('HR', 6, 290), P('Legal', 6, 300), { t: 'karma' }, P('Consulting', 6, 320), F('Steel'), { t: 'cheat' },
-  P('Strategy', 7, 360), { t: 'taxflat', amt: 75 }, P('IQ', 7, 400),
+  P('Connecticut', 6, 290), P('New Jersey', 6, 300), { t: 'karma' }, P('Massachusetts', 6, 320), F('Steel'), { t: 'cheat' },
+  P('New York', 7, 360), { t: 'taxflat', amt: 75 }, P('California', 7, 400),
 ];
 const GROUP_TILES = GROUPS.map((_, g) => TILES.map((t, i) => (t.t === 'prop' && t.g === g ? i : -1)).filter((i) => i >= 0));
 const FACT_TILES = TILES.map((t, i) => (t.t === 'fact' ? i : -1)).filter((i) => i >= 0);
@@ -37,8 +39,8 @@ const TILE_JUDGE = 20, TILE_PRISON = 10;
 // ---------------------------------------------------------------- default config (everything tunable lives here)
 const DEFAULT_CFG = {
   rounds: 30,
-  start: { poor: 650, middle: 1250, rich: 1300 },
-  lap: { poor: 300, middle: 200, rich: 200 },
+  start: { poor: 700, middle: 1200, rich: 1250 },
+  lap: { poor: 300, middle: 180, rich: 170 },
   tax: { poor: 0, middle: 10, rich: 20 },               // per taxed transaction, paid to government
   strikeLimit: { poor: 2, middle: 3, rich: 2 },
   rentScale: 3, officeMult: [1, 18], officeCostScale: 3, factRent: [25, 50, 100, 200], maxOffice: 1,
@@ -56,8 +58,8 @@ const DEFAULT_CFG = {
   poorExemptTiles: false,        // poor also skips the two Income Tax tiles
   judgeClaims: false,           // vacant seat can also be claimed by landing on Judge
   passClaims: false,            // vacant seat can be claimed by passing Start
-  purchaseTaxMult: 0.5,           // tax on bank purchases/office builds as a fraction of the normal rate (1 = user's choice, 0 = rent only)
-  seatBonus: 70,                 // extra starting cash per seat index (0 = first player)
+  purchaseTaxMult: 0,           // tax on bank purchases/office builds as a fraction of the normal rate (1 = user's choice, 0 = rent only)
+  seatBonus: 60,                 // extra starting cash per seat index (0 = first player)
   startGov: false,              // seat is filled at game start by a random player
 };
 
@@ -417,6 +419,7 @@ function newStats() {
 }
 function playGame(cfgIn, classes, seed) {
   const cfg = Object.assign({}, DEFAULT_CFG, cfgIn);
+  if (!cfg.rentTable) cfg.rentTable = makeRentTable(cfg.rentScale, cfg.officeMult[1]);
   const S = { cfg, R: rng(seed), round: 0, owner: new Array(40).fill(-1), level: new Array(40).fill(0), gov: -1, strikes: 0,
     mods: newMods(), players: [], stats: newStats(), over: false };
   classes.forEach((cls, i) => S.players.push({ id: i, cls, cash: cfg.start[cls] + cfg.seatBonus * i, pos: 0, prison: 0, bankrupt: false, passes: [], ps: { bought: 0, offices: 0, trades: 0, bribes: 0, rentIn: 0, rentOut: 0, taxPaid: 0, taxIn: 0 }, govRounds: 0, govCheatRate: cheatRates(S, { cls })[1] }));
@@ -447,4 +450,4 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { makeRentTable, playGame, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { BRANDS, makeRentTable, playGame, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
