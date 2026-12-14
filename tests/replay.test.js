@@ -19,7 +19,7 @@ function pick(req, style) {
     case 'audit': return 'challenge';
     case 'strike': return 'yes';
     case 'sell': return 'accept';
-    case 'policy': return ids[0];
+    case 'policy': case 'replace': return ids[0];
     case 'again': return 'roll';
     default: throw new Error('unhandled ' + req.type);
   }
@@ -84,7 +84,7 @@ test('every kind of human decision is exercised by scripted play', () => {
       seen.add(pending.type); answers.push(pick(pending, style));
     }
   }
-  for (const t of ['turn', 'buy', 'respond', 'claim', 'audit', 'strike', 'policy', 'again']) assert.ok(seen.has(t), 'decision type reached: ' + t + ' (saw ' + [...seen] + ')');
+  for (const t of ['turn', 'buy', 'respond', 'claim', 'audit', 'strike', 'policy', 'replace', 'again']) assert.ok(seen.has(t), 'decision type reached: ' + t + ' (saw ' + [...seen] + ')');
 });
 
 test('an invalid answer is rejected, not silently accepted', () => {

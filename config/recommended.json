@@ -6,7 +6,7 @@
   "poorPaysIncomeTaxTiles": true,
   "strikeLimit": { "poor": 2, "middle": 3, "rich": 2 },
   "three_class": { "start": { "poor": 650, "middle": 1200, "rich": 1250 }, "lap": { "poor": 300, "middle": 180, "rich": 170 }, "seatBonusPerSeat": 60 },
-  "poor_rich_only": { "start": { "poor": 600, "rich": 1250 }, "lap": { "poor": 300, "rich": 170 }, "seatBonusPerSeat": 70 },
+  "poor_rich_only": { "start": { "poor": 650, "rich": 1250 }, "lap": { "poor": 300, "rich": 170 }, "seatBonusPerSeat": 70 },
   "rentTable": "property_table.csv",
   "office": { "perProperty": 1, "needsFullSet": true },
   "falseAccusationFine": 100,
