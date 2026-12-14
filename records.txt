@@ -142,3 +142,23 @@ ISSUES ENCOUNTERED:
 OPEN ITEMS:
 - Confirm prison tile 10 vs 20; two vs three classes; real Vercel deployment not verified.
 ---
+---
+DATE: 2026-12-13 19:55
+SESSION SUMMARY: Demo colour fixes: darker page background, readable setup buttons
+
+TASKS ASSIGNED:
+- Player-count buttons in the main menu poorly coloured; page background blended with the light board.
+
+ACTIONS TAKEN:
+- Page background changed from light grey to dark charcoal (#232321); top bar buttons and status chips recoloured for dark; setup 2/3/4 selector and Read the rules button given dark-card styling; cards get a thin border; board tile cards keep no border.
+- Rebuilt demo/index.html; headless full game with no console errors.
+
+DECISIONS MADE:
+- Dark page instead of yellow — WHY: the board, decision card and logo are already yellow/grey/black; a dark page makes the light board stand out and keeps black cards readable.
+
+ISSUES ENCOUNTERED:
+- Unselected 2/3/4 buttons were white with near-white text — RESOLUTION: dark buttons with cream text, gold for the selected one.
+
+OPEN ITEMS:
+- Prison tile 10 vs 20 confirmation; two vs three classes; commit ba0296e author (UNRESOLVED, needs force-push approval); Vercel deploy not verified.
+---
