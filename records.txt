@@ -115,3 +115,30 @@ OPEN ITEMS:
 - What should the police corner do now? Confirm the Policy-deck interpretation.
 - Re-enable multiple humans later (engine ready; setup toggle and curtain flow exist).
 ---
+---
+DATE: 2026-12-13 18:45
+SESSION SUMMARY: Policy UI, prison rule, board redesign to match the reference image, state outlines on property tiles
+
+TASKS ASSIGNED:
+- Policies apply for real: max 2 in force, drawer replaces on overflow, new government draws 3 and keeps 1, rest return to the deck.
+- Tile 30 sends the player to prison; landing on the prison tile by one's own roll is only a visit.
+- Make the design resemble the supplied board identically; put images on the properties.
+
+ACTIONS TAKEN:
+- Engine policy system (commit e3adee38) and tests; exported policyText for the demo UI.
+- Rewrote demo/template.html: light grey board, black tiles, name band on the outer edge, price pill on the inner edge, yellow corners, centre decks and oval logo, status strip, tile inspector, policy and replace decisions, updated rulebook.
+- tools/gen-states.js builds src/states.json (22 state outlines from us-atlas); tools/build-demo.js inlines it. Self-hosted fonts in demo/fonts (OFL licences included).
+- Headless Playwright run: full game, no console errors; screenshots compared with the reference.
+
+DECISIONS MADE:
+- Prison corner is tile 10 (handcuffs) — WHY: the user wrote "tile 20" but tile 20 is the Judge corner and the board image has only one prison icon. One constant (TILE_PRISON) changes it.
+- Property pictures are state outlines plus original generic emblems, no real logos — WHY: brand logos are trademarked artwork; names as text were requested and are kept.
+- Fonts self-hosted — WHY: the sandbox and some hosts block Google Fonts, and the files must also work on Vercel.
+
+ISSUES ENCOUNTERED:
+- Global .card padding shrank board tiles — RESOLUTION: board cards set padding 0.
+- Commit ba0296e is authored "Claude" — UNRESOLVED: removing it needs a history rewrite and force-push, not authorised yet.
+
+OPEN ITEMS:
+- Confirm prison tile 10 vs 20; two vs three classes; real Vercel deployment not verified.
+---

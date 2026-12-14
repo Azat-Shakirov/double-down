@@ -4,121 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Double Down</title>
-<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. Players buy brand-and-state properties, take the government seat on the Start tile, collect rent tax, and can bluff about hidden offices or underpay rent. One human against 1 to 3 bots, black and yellow board, rulebook and undo.">
+<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. One human against 1 to 3 bots: buy brand-and-state properties with state-outline pictures, take the government seat on the Double Down corner, enact up to two policies, tax rent, and bluff about hidden offices. Light grey board with black tiles, coloured name bands and yellow corners.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23ffcc00%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-weight=%27900%27 text-anchor=%27middle%27 font-family=%27Georgia,serif%27%3Ed%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: black-and-yellow board on the left, one decision card plus ledger on the right. */
+/* Layout idea: the board is a light-grey table with black tiles, coloured name bands and yellow corners; the right column is one yellow decision card over black ledger cards. */
+@font-face { font-family: 'Fraunces DD'; src: url('fonts/fraunces-soft.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'DM Sans DD'; src: url('fonts/dm-sans.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
 :root {
-  --ink: #0f0f0f; --panel: #1a1a18; --line: #34332e; --text: #f4f1e6; --mute: #a29f92; --gold: #ffcc00;
-  --good: #7bd88f; --bad: #ff6b5e; --warn: #ffab3d;
-  --display: 'Alfa Slab One', 'Rockwell', 'Georgia', serif; --body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color-scheme: dark;
+  --paper: #ececec; --ink: #111; --card: #111; --cardtext: #f4f1e6; --line: #34332e; --mute: #a29f92; --gold: #ffcc00;
+  --good: #7bd88f; --bad: #ff6b5e; --warn: #ff7a00;
+  --display: 'Fraunces DD', 'Fraunces', 'Cooper Black', 'Georgia', serif; --body: 'DM Sans DD', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.4; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.4; }
 button { font: inherit; color: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-h1, h2, h3 { margin: 0; font-weight: 400; font-family: var(--display); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-weight: 900; font-family: var(--display); font-variation-settings: 'SOFT' 100; }
 .num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 18px 16px 40px; align-items: start; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; align-items: start; }
 @media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
-.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.topbar .brand { font-family: var(--display); font-size: 26px; color: var(--gold); letter-spacing: .5px; }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.topbar .brand { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 30px; letter-spacing: -.5px; text-shadow: 2px 2px 0 var(--gold); }
 .topbar .sp { flex: 1; }
-.btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
-.btn:hover { border-color: var(--gold); }
-.btn.gold { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
-.btn.gold:hover { filter: brightness(1.08); }
-.btn[disabled] { opacity: .4; cursor: default; }
+.btn { background: var(--ink); color: #fff; border: 2px solid var(--ink); border-radius: 99px; padding: 6px 14px; font-weight: 700; }
+.btn:hover { background: var(--gold); color: var(--ink); }
+.btn.gold { background: var(--gold); color: var(--ink); }
+.btn.gold:hover { background: #fff; }
+.btn[disabled] { opacity: .35; cursor: default; background: var(--ink); color: #fff; }
+.status { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 auto 10px; max-width: 880px; font-size: 13.5px; }
+.status .chip { background: var(--ink); color: #fff; border-radius: 99px; padding: 3px 12px; font-weight: 700; white-space: nowrap; }
+.status .chip.gold { background: var(--gold); color: var(--ink); }
+.status .chip.law { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.status .last { flex-basis: 100%; color: #555; min-height: 1.3em; }
+.pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; } .pips i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid currentColor; } .pips i.on { background: currentColor; }
 </style>
 <div id="root"></div>
 
 <style>
-/* board */
-.board { position: relative; aspect-ratio: 1; width: 100%; max-width: 780px; margin: 0 auto; container-type: inline-size; display: grid;
-  grid-template-columns: 1.5fr repeat(9, 1fr) 1.5fr; grid-template-rows: 1.5fr repeat(9, 1fr) 1.5fr; gap: .25cqw; background: #000; border: .5cqw solid #000; border-radius: 1cqw; }
-.tile { position: relative; background: #0b0b0b; color: #fff; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: .15cqw solid #262622; }
-.tile .band { background: var(--c, #444); color: #fff; font-weight: 700; font-size: 1.15cqw; line-height: 1.1; padding: .45cqw .3cqw; text-align: center; text-shadow: 0 1px 1px rgba(0,0,0,.45); }
-.tile .st { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.2cqw; line-height: 1.1; padding: 0 .3cqw; font-weight: 500; }
-.tile .pr { text-align: center; font-size: 1.1cqw; color: var(--mute); padding-bottom: .5cqw; }
-.tile .own { position: absolute; top: 0; right: 0; width: 1.5cqw; height: 1.5cqw; border-radius: 0 0 0 100%; }
-.tile .hq { position: absolute; left: .3cqw; bottom: .3cqw; font-size: 1cqw; font-weight: 700; color: #111; background: var(--gold); padding: 0 .35cqw; border-radius: .3cqw; }
-.tile .toks { position: absolute; inset: auto 0 .2cqw 0; display: flex; justify-content: center; gap: .2cqw; flex-wrap: wrap; z-index: 2; }
-.tok { width: 2.3cqw; height: 2.3cqw; border-radius: 50%; background: var(--pc); border: .2cqw solid #fff; color: #111; font-size: 1.3cqw; font-weight: 700; display: grid; place-items: center; box-shadow: 0 .2cqw .5cqw rgba(0,0,0,.6); }
-.tile.corner { background: var(--gold); color: #111; align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.5cqw; line-height: 1.05; padding: .5cqw; }
-.tile.corner small { font-family: var(--body); font-weight: 700; font-size: 1cqw; margin-top: .3cqw; }
-.tile.deck { align-items: center; justify-content: center; text-align: center; font-family: var(--display); font-size: 1.35cqw; }
-.tile.deck small { font-family: var(--body); font-weight: 500; font-size: .95cqw; color: rgba(0,0,0,.7); }
-.tile.karma { background: #2f9e44; } .tile.policy { background: #ffcc00; color: #111; } .tile.cheat { background: #f08a24; color: #111; }
-.tile.tax { background: #c62828; }
-.tile.fact .band { background: #5b5a52; }
-.tile.fact .st { font-size: 1.3cqw; }
-.center { grid-area: 2 / 2 / 11 / 11; background: radial-gradient(circle at 50% 40%, #1c1b17, #0b0b0a 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3cqw; gap: 1.2cqw; }
-.center .logo { font-family: var(--display); font-size: 7cqw; line-height: .95; color: var(--gold); transform: rotate(-4deg); text-shadow: .5cqw .5cqw 0 #000; }
-.center .round { font-size: 1.7cqw; letter-spacing: .25cqw; text-transform: uppercase; color: var(--mute); }
-.center .recent { width: 78%; font-size: 1.55cqw; line-height: 1.35; color: var(--text); min-height: 8cqw; display: flex; flex-direction: column; gap: .5cqw; }
-.center .recent div { opacity: .6; } .center .recent div:last-child { opacity: 1; font-weight: 700; }
-.center .govchip { font-size: 1.5cqw; background: #111; border: .15cqw solid var(--gold); color: var(--gold); border-radius: 99px; padding: .5cqw 1.6cqw; }
+/* ---- board: 1em = 1% of the board width; every size below is in em so the whole board scales as one picture ---- */
+.bw { container-type: inline-size; width: 100%; max-width: 880px; margin: 0 auto; }
+.board { font-size: 1cqw; position: relative; aspect-ratio: 1; width: 100%; background: #ececec; border-radius: 1em; padding: 2.7em; display: grid;
+  grid-template-columns: 1.38fr repeat(9, 1fr) 1.38fr; grid-template-rows: 1.38fr repeat(9, 1fr) 1.38fr; gap: .65em; box-shadow: 0 .2em 1.2em rgba(0,0,0,.18); user-select: none; }
+.tile { position: relative; container-type: size; cursor: pointer; min-width: 0; min-height: 0; }
+.tile:hover .card, .tile.sel .card { outline: .35em solid var(--ink); outline-offset: -.1em; }
+.fr { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; transform: translate(-50%, -50%); }
+.s-top .fr { transform: translate(-50%, -50%) rotate(180deg); }
+.s-left .fr { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(90deg); }
+.s-right .fr { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
+.s-c0 .fr { transform: translate(-50%, -50%) rotate(180deg); }
+.fr > .card { padding: 0; position: absolute; inset: 0; background: #000; border-radius: 1.3em; overflow: hidden; display: flex; flex-direction: column; color: #fff; }
+.bd { flex: 1; position: relative; min-height: 0; display: grid; place-items: center; }
+.bd > svg.st { position: absolute; inset: .7em .7em .2em; width: calc(100% - 1.4em); height: calc(100% - .9em); overflow: visible; }
+.bd .badge { position: absolute; left: .55em; top: .55em; width: 2.7em; height: 2.7em; border-radius: 50%; background: var(--c); color: var(--gc, #fff); display: grid; place-items: center; z-index: 2; }
+.bd .badge svg { width: 68%; height: 68%; }
+.bd .hq { position: absolute; right: .5em; top: .45em; background: var(--gold); color: #000; font-weight: 900; font-size: 1em; border-radius: .5em; padding: 0 .45em; z-index: 3; }
+.bn { height: 2.3em; display: grid; place-items: center; background: var(--c); color: var(--tc, #fff); font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 1.12em; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; line-height: 1; padding-bottom: .1em; }
+.bn.plain { background: transparent; height: auto; padding: 0 .4em .9em; font-size: 1.2em; text-align: center; white-space: normal; line-height: 1.02; color: var(--tc, #fff); }
+.pill { position: absolute; top: -1.2em; left: 50%; transform: translateX(-50%); z-index: 4; background: #000; color: #fff; border: .3em solid #fff; border-radius: 99em; height: 2.4em; padding: 0 .85em; display: flex; align-items: center; font-weight: 800; font-size: 1.15em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.owned { color: #000; background: var(--oc); }
+.pill.red { background: #e1000f; }
+.fr.corner > .card { background: var(--gold); }
+.fr.corner svg.ic { position: absolute; inset: 8%; width: 84%; height: 84%; }
+.fr.deckt > .card { background: var(--tb); color: #000; }
+.fr.deckt .bd svg { width: 62%; height: 62%; }
+.fr.taxt > .card { background: #e1000f; color: #fff; }
+.fr.factt > .card { background: #000; color: #fff; }
+.fr.factt .bd svg, .fr.taxt .bd svg { width: 66%; height: 66%; }
+.toks { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .3em; flex-wrap: wrap; align-content: center; pointer-events: none; z-index: 6; padding: 1.5em .3em .3em; }
+.tok { width: 3.1em; height: 3.1em; border-radius: 50%; background: var(--pc); border: .3em solid #000; outline: .2em solid #fff; color: #000; font-weight: 900; font-size: 1.35em; display: grid; place-items: center; box-shadow: 0 .3em .8em rgba(0,0,0,.55); }
+.cent { position: absolute; background: #000; border-radius: 2.2em; display: flex; align-items: center; justify-content: center; gap: 1.4em; padding: 0 2em; }
+.cent svg { width: 8.4em; height: 8.4em; flex: none; }
+.cent b { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 3.1em; line-height: .9; text-transform: uppercase; letter-spacing: .01em; }
+.cent.karma { --tb: #000; left: 21.3%; top: 20.4%; width: 25.6%; height: 12.6%; color: #00ff7f; }
+.cent.policy { left: 53.2%; top: 20.4%; width: 25.4%; height: 12.6%; color: var(--gold); }
+.cent.cheat { left: 37.3%; top: 67%; width: 25.5%; height: 12.5%; color: #ff7a00; }
+.oval { position: absolute; left: 24.5%; top: 36%; width: 51%; height: 28%; border-radius: 50%; background: var(--gold); border: .75em solid #fff; box-shadow: 1.3em 1.3em 0 #000; transform: rotate(14deg); display: grid; place-items: center; }
+.oval span { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 11.4em; line-height: .8; color: #000; text-align: center; letter-spacing: -.02em; transform: rotate(-14deg) translateY(-.04em); }
 </style>
 <style>
-/* side column */
+/* ---- right column ---- */
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-.card h3 { font-size: 16px; margin-bottom: 8px; color: var(--gold); }
-.decide { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.decide .prompt { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.card { background: var(--card); color: var(--cardtext); border-radius: 16px; padding: 14px 16px; }
+.card h3 { font-size: 18px; margin-bottom: 8px; color: var(--gold); }
+.decide { background: var(--gold); color: #111; box-shadow: .35em .35em 0 #000; }
+.decide .prompt { font-weight: 800; font-size: 17px; margin: 8px 0; line-height: 1.25; }
 .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.opt { text-align: left; background: #232320; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; }
-.opt:hover { border-color: var(--gold); }
-.opt kbd { font-family: var(--body); font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
-.opt.main { background: var(--gold); color: #111; font-weight: 700; border-color: var(--gold); }
-.opt.main kbd { color: #333; border-color: #333; }
-.opt.risky { border-color: var(--warn); } .opt.risky kbd { color: var(--warn); border-color: var(--warn); }
-.tcard { border-left: 6px solid var(--c); background: #111; border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
-.tcard span { color: var(--mute); }
-.hint { font-size: 12.5px; color: var(--mute); margin-top: 8px; }
+.opt { text-align: left; background: #fff; color: #111; border: 2px solid #111; border-radius: 12px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; font-weight: 600; }
+.opt:hover { background: #111; color: var(--gold); }
+.opt kbd { font-family: var(--body); font-size: 11px; font-weight: 700; border: 1.5px solid currentColor; border-radius: 5px; padding: 0 5px; opacity: .6; }
+.opt.main { background: #111; color: var(--gold); }
+.opt.main:hover { background: #fff; color: #111; }
+.opt.risky { border-style: dashed; border-color: var(--warn); }
+.opt.risky kbd { color: var(--warn); }
+.tcard { border-left: 8px solid var(--c); background: rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.tcard span { opacity: .75; }
+.hint { font-size: 12.5px; opacity: .75; margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 8px; }
 .pl { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .pl:first-of-type { border-top: 0; }
-.pl .dot { width: 26px; height: 26px; border-radius: 50%; background: var(--pc); color: #111; font-weight: 700; display: grid; place-items: center; }
+.pl .dot { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); color: #000; font-weight: 900; display: grid; place-items: center; border: 2px solid #000; outline: 2px solid #fff; }
 .pl .nm { font-weight: 700; } .pl .meta { grid-column: 2 / 4; font-size: 12.5px; color: var(--mute); display: flex; gap: 6px; flex-wrap: wrap; }
 .pl.out { opacity: .45; }
-.pill { font-size: 11.5px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; color: var(--text); }
-.pill.gov { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
-.pill.poor { border-color: #6cc3ff; } .pill.middle { border-color: #b7a6ff; } .pill.rich { border-color: #ffd27a; }
-.pips { display: inline-flex; gap: 5px; vertical-align: middle; } .pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bad); } .pips i.on { background: var(--bad); }
+.pill2 { font-size: 11.5px; border: 1px solid var(--mute); border-radius: 99px; padding: 0 7px; color: var(--cardtext); }
+.pill2.gov { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 800; }
+.pill2.poor { border-color: #6cc3ff; } .pill2.middle { border-color: #b7a6ff; } .pill2.rich { border-color: #ffd27a; }
+.law { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13.5px; } .law i { width: 8px; height: 8px; background: var(--gold); border-radius: 2px; flex: none; transform: translateY(-1px); }
 .log { max-height: 300px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .log div { display: flex; gap: 8px; } .log b { color: var(--mute); font-weight: 500; min-width: 28px; font-size: 11.5px; padding-top: 1px; }
-.log .new { color: var(--gold); }
-.log .priv { color: var(--warn); }
-.curtain { text-align: center; padding: 18px 8px; } .curtain h2 { font-size: 22px; color: var(--gold); margin-bottom: 6px; }
-.err { color: var(--bad); font-size: 13px; margin-top: 8px; }
-.end table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; } .end td.r, .end th.r { text-align: right; }
+.log .new { color: var(--gold); } .log .priv { color: var(--warn); }
+.curtain { text-align: center; padding: 18px 8px; } .curtain h2 { font-size: 24px; margin-bottom: 6px; }
+.err { color: #a30000; font-size: 13px; margin-top: 8px; font-weight: 700; }
+.end table, .insp table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th, .insp td { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(0,0,0,.25); font-size: 14px; } .end td.r, .end th.r, .insp td.r { text-align: right; }
+.insp { background: #fff; color: #111; border: 3px solid #111; } .insp h3 { color: #111; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.insp .pic { background: #000; border-radius: 12px; height: 120px; display: grid; place-items: center; margin-bottom: 8px; } .insp .pic svg { height: 100px; width: 100px; }
+.insp td { border-bottom-color: #ddd; }
+.xbtn { background: none; border: 2px solid #111; border-radius: 99px; width: 28px; height: 28px; font-weight: 900; line-height: 1; }
 </style>
 <style>
-/* setup + rulebook */
+/* ---- setup + rulebook ---- */
 .setup { max-width: 640px; margin: 28px auto; padding: 0 16px; }
-.setup h1 { font-size: 54px; color: var(--gold); transform: rotate(-2deg); margin-bottom: 4px; text-shadow: 3px 3px 0 #000; }
-.setup .tag { color: var(--mute); margin-bottom: 18px; max-width: 52ch; }
-.setup .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.setup .seg button { background: var(--panel); border: 0; padding: 7px 14px; } .setup .seg button.on { background: var(--gold); color: #111; font-weight: 700; }
+.setup h1 { font-size: 72px; line-height: .9; transform: rotate(-3deg); margin-bottom: 14px; text-shadow: 4px 4px 0 var(--gold); letter-spacing: -2px; }
+.setup .tag { color: #444; margin-bottom: 18px; max-width: 52ch; }
+.setup .seg { display: inline-flex; border: 2px solid #000; border-radius: 99px; overflow: hidden; }
+.setup .seg button { background: #fff; border: 0; padding: 6px 16px; font-weight: 700; } .setup .seg button.on { background: var(--gold); color: #000; }
 .setup .prow { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.setup input[type=text], .setup select { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
-.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; }
-.cls b { color: var(--text); }
+.setup input[type=text], .setup select { background: #1d1d1b; color: var(--cardtext); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 0; }
+.setup .tk { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); border: 2px solid #000; outline: 2px solid #fff; display: grid; place-items: center; color: #000; font-weight: 900; font-size: 13px; }
+.setup .who { font-size: 12.5px; font-weight: 800; border: 1px solid var(--mute); border-radius: 99px; padding: 1px 10px; justify-self: end; }
+.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; } .cls b { color: var(--cardtext); }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: start center; overflow: auto; padding: 24px 12px; z-index: 20; }
-.modal .sheet { background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; max-width: 760px; width: 100%; padding: 20px 22px; }
-.modal h2 { font-size: 26px; color: var(--gold); margin-bottom: 6px; } .modal h3 { font-size: 17px; color: var(--gold); margin: 18px 0 6px; }
+.modal .sheet { background: var(--card); color: var(--cardtext); border-radius: 18px; border: 3px solid var(--gold); max-width: 780px; width: 100%; padding: 20px 22px; }
+.modal h2 { font-size: 28px; color: var(--gold); margin-bottom: 6px; } .modal h3 { font-size: 18px; color: var(--gold); margin: 18px 0 6px; }
 .modal p, .modal li { max-width: 68ch; } .modal ul { padding-left: 20px; margin: 6px 0; }
 .modal table { width: 100%; border-collapse: collapse; font-size: 13.5px; display: block; overflow-x: auto; } .modal th, .modal td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; } .modal td.r, .modal th.r { text-align: right; }
+.modal .btn { background: var(--gold); color: #000; border-color: var(--gold); }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 </style>
 <script>
@@ -169,7 +194,7 @@ const TILES = [
   { t: 'judge' },
   P('Maryland', 4, 210), { t: 'policy' }, P('Virginia', 4, 220), P('Pennsylvania', 4, 240), F('Cement'),
   P('Nevada', 5, 260), { t: 'karma' }, P('Utah', 5, 270), P('Colorado', 5, 280),
-  { t: 'police' },
+  { t: 'gotoprison' },
   P('Connecticut', 6, 290), P('New Jersey', 6, 300), { t: 'karma' }, P('Massachusetts', 6, 320), F('Steel'), { t: 'cheat' },
   P('New York', 7, 360), { t: 'taxflat', amt: 75 }, P('California', 7, 400),
 ];
@@ -190,7 +215,7 @@ const DEFAULT_CFG = {
   cheatByClass: null,            // e.g. {poor:{rate:.2,govRate:.2},...}; default everyone honest
   buyReserve: 60, officeReserve: 150,
   tradeMult: 2.0,                // bots buy out the last tile of a set at this x price; null disables trading
-  forcePolicy: null,             // null = gov picks best of 2 drawn; 'none' = no policies; or a policy id
+  forcePolicy: null,             // null = gov draws 3 and keeps 1, the Policy tile draws 1; 'none' = no policies; or a policy id
   govEnabled: true,
   rentTable: null,              // {tileIndex:{base,office}} explicit rounded rents (see makeRentTable)
   classPerks: {},               // e.g. {rich:{officeCost:0.7,bribe:100,fineMult:0.5}, middle:{buyout:1.5,priceMult:.9}}
@@ -296,61 +321,103 @@ function bestGroup(S, gid, fn) {
 }
 const others = (S, gid) => alive(S).filter((q) => q.id !== gid);
 
+// A policy card is {id, gi?}: gi is the colour set printed on the card for the two rent policies. Active policies live in
+// S.policies (at most 2). Instant policies (Wealth Levy, Bailout) act once and take no slot. Mods are rebuilt from the active list.
 const POLICIES = [
-  { id: 'rentControl', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => o - 2 * g); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Control: ' + BRANDS[gi] + ' rents are halved', score: 0.02 * o - 0.04 * g, apply: () => { S.mods.rentG[gi] = 0.5; } }; } },
-  { id: 'rentBoom', make(S, gid) { const gi = bestGroup(S, gid, (g, o) => g - o); const [g, o] = groupVals(S, gid, gi); return { label: 'Rent Boom: ' + BRANDS[gi] + ' rents x1.5', score: 0.03 * g - 0.02 * o, apply: () => { S.mods.rentG[gi] = 1.5; } }; } },
-  { id: 'taxHike', make(S, gid) { const sc = others(S, gid).reduce((a, q) => a + S.cfg.tax[q.cls], 0); return { label: 'Tax Hike: rent tax doubled', score: sc * 0.8, apply: () => { S.mods.taxMult = 2; } }; } },
-  { id: 'taxHoliday', make(S) { return { label: 'Tax Holiday: no rent tax', score: -50, apply: () => { S.mods.taxMult = 0; } }; } },
-  { id: 'factLevy', make(S, gid) { const mine = factCount(S, gid); return { label: mine >= 2 ? 'Resource Levy: resource rents x1.5' : 'Resource Relief: resource rents halved', score: mine >= 2 ? 12 : -4, apply: () => { S.mods.factRent = mine >= 2 ? 1.5 : 0.5; } }; } },
-  { id: 'landSale', make(S) { return { label: 'Land Sale: properties cost 20% less', score: 6, apply: () => { S.mods.priceMult = 0.8; } }; } },
-  { id: 'buildStimulus', make(S) { return { label: 'Build Stimulus: offices cost half', score: -10, apply: () => { S.mods.officeCostMult = 0.5; } }; } },
-  { id: 'austerity', make(S, gid) { return { label: 'Austerity: income tax tiles doubled', score: 3 * others(S, gid).filter((q) => q.cls !== 'poor').length, apply: () => { S.mods.incomeTaxMult = 2; } }; } },
-  { id: 'toughOnCrime', make(S) { return { label: 'Tough on Crime: prison fine doubled', score: 4, apply: () => { S.mods.prisonMult = 2; } }; } },
-  { id: 'welfare', make(S, gid) { const poor = gid >= 0 && S.players[gid].cls === 'poor'; return { label: 'Welfare: poor lap bonus +$100', score: poor ? 30 : -10, apply: () => { S.mods.lapAdd.poor += 100; } }; } },
-  { id: 'audit', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Audit: cheaters are caught twice as often', score: cheater ? -20 : 5, apply: () => { S.mods.catchMult = 2; } }; } },
-  { id: 'amnesty', make(S, gid) { const cheater = gid >= 0 && S.players[gid].govCheatRate > 0; return { label: 'Amnesty: cheating fines halved', score: cheater ? 15 : -5, apply: () => { S.mods.fineMult = 0.5; } }; } },
-  { id: 'wealthLevy', make(S, gid) { return { label: 'Wealth Levy: the richest rival pays you $' + S.cfg.levyAmt, score: 120, apply: () => {
-      const r = others(S, gid).sort((a, b) => b.cash - a.cash)[0];
-      if (r && gid >= 0 && r.cash > 300) { const amt = S.cfg.levyAmt; r.cash -= amt; S.players[gid].cash += amt; S.stats.leviesPaid++; L(S, gid, r.name + ' pays the $' + amt + ' wealth levy'); }
-    } }; } },
-  { id: 'bailout', make(S, gid) { const poorest = alive(S).sort((a, b) => a.cash - b.cash)[0]; return { label: 'Bailout: the poorest player gets $150', score: poorest && poorest.id === gid ? 100 : -20, apply: () => { const p = alive(S).sort((a, b) => a.cash - b.cash)[0]; if (p) { p.cash += 150; L(S, p.id, p.name + ' receives the $150 bailout'); } } }; } },
-  { id: 'lapStimulus', make(S) { return { label: 'Lap Stimulus: lap bonuses x1.5', score: -5, apply: () => { S.mods.lapMult = 1.5; } }; } },
+  { id: 'rentControl', group: true, label: (c) => 'Rent Control: ' + BRANDS[c.gi] + ' rents are halved', mod: (m, c) => { m.rentG[c.gi] *= 0.5; }, score(S, gid, c) { const [g, o] = groupVals(S, gid, c.gi); return 0.02 * o - 0.04 * g; } },
+  { id: 'rentBoom', group: true, label: (c) => 'Rent Boom: ' + BRANDS[c.gi] + ' rents x1.5', mod: (m, c) => { m.rentG[c.gi] *= 1.5; }, score(S, gid, c) { const [g, o] = groupVals(S, gid, c.gi); return 0.03 * g - 0.02 * o; } },
+  { id: 'taxHike', label: () => 'Tax Hike: rent tax doubled', mod: (m) => { m.taxMult *= 2; }, score(S, gid) { return others(S, gid).reduce((a, q) => a + S.cfg.tax[q.cls], 0) * 0.8; } },
+  { id: 'taxHoliday', label: () => 'Tax Holiday: no rent tax', mod: (m) => { m.taxMult *= 0; }, score() { return -50; } },
+  { id: 'factLevy', label: () => 'Resource Levy: resource rents x1.5', mod: (m) => { m.factRent *= 1.5; }, score(S, gid) { return factCount(S, gid) >= 2 ? 12 : -4; } },
+  { id: 'landSale', label: () => 'Land Sale: properties cost 20% less', mod: (m) => { m.priceMult *= 0.8; }, score() { return 6; } },
+  { id: 'buildStimulus', label: () => 'Build Stimulus: offices cost half', mod: (m) => { m.officeCostMult *= 0.5; }, score() { return -10; } },
+  { id: 'austerity', label: () => 'Austerity: income tax tiles doubled', mod: (m) => { m.incomeTaxMult *= 2; }, score(S, gid) { return 3 * others(S, gid).filter((q) => q.cls !== 'poor').length; } },
+  { id: 'toughOnCrime', label: () => 'Tough on Crime: prison fine doubled', mod: (m) => { m.prisonMult *= 2; }, score() { return 4; } },
+  { id: 'welfare', label: () => 'Welfare: poor lap bonus +$100', mod: (m) => { m.lapAdd.poor += 100; }, score(S, gid) { return gid >= 0 && S.players[gid].cls === 'poor' ? 30 : -10; } },
+  { id: 'audit', label: () => 'Audit: cheaters are caught twice as often', mod: (m) => { m.catchMult *= 2; }, score(S, gid) { return gid >= 0 && S.players[gid].govCheatRate > 0 ? -20 : 5; } },
+  { id: 'amnesty', label: () => 'Amnesty: cheating fines halved', mod: (m) => { m.fineMult *= 0.5; }, score(S, gid) { return gid >= 0 && S.players[gid].govCheatRate > 0 ? 15 : -5; } },
+  { id: 'lapStimulus', label: () => 'Lap Stimulus: lap bonuses x1.5', mod: (m) => { m.lapMult *= 1.5; }, score() { return -5; } },
+  { id: 'wealthLevy', once: true, label: (c, S) => 'Wealth Levy (instant): the richest rival pays you $' + S.cfg.levyAmt, score() { return 120; },
+    act(S, gid) { const r = others(S, gid).sort((a, b) => b.cash - a.cash)[0]; if (r && gid >= 0 && r.cash > 300) { const amt = S.cfg.levyAmt; r.cash -= amt; S.players[gid].cash += amt; S.stats.leviesPaid++; L(S, gid, r.name + ' pays the $' + amt + ' wealth levy to ' + S.players[gid].name); } } },
+  { id: 'bailout', once: true, label: () => 'Bailout (instant): the poorest player gets $150', score(S, gid) { const poorest = alive(S).sort((a, b) => a.cash - b.cash)[0]; return poorest && poorest.id === gid ? 100 : -20; },
+    act(S) { const p = alive(S).sort((a, b) => a.cash - b.cash)[0]; if (p) { p.cash += 150; L(S, p.id, p.name + ' receives the $150 bailout'); } } },
 ];
 const POLICY_IDS = POLICIES.map((p) => p.id);
+const POL = Object.fromEntries(POLICIES.map((p) => [p.id, p]));
+const policyLabel = (S, c) => POL[c.id].label(c, S);
+const MAX_POLICIES = 2;
 
-function installPolicy(S, gid, caretaker) {
-  const c = S.cfg;
-  const POOL = POLICIES.filter((p) => !c.excludePolicies.includes(p.id));
-  if (c.forcePolicy === 'none') return;
-  let chosen;
-  if (c.forcePolicy && c.forcePolicy !== 'random') chosen = POLICIES.find((p) => p.id === c.forcePolicy).make(S, gid);
-  else if (caretaker || c.forcePolicy === 'random') chosen = sample(S, POOL).make(S, gid);
-  else {
-    const a = sample(S, POOL); let b = sample(S, POOL); while (b === a) b = sample(S, POOL);
-    const ca = a.make(S, gid), cb = b.make(S, gid);
-    if (S.players[gid].human) {
-      const pick = ask(S, { type: 'policy', pid: gid, prompt: 'You are the government. Pick one policy.', options: [{ id: a.id, label: ca.label }, { id: b.id, label: cb.label }] });
-      chosen = pick === a.id ? ca : cb;
-    } else chosen = ca.score >= cb.score ? ca : cb;
+function recomputeMods(S) { const m = newMods(); for (const c of S.policies) POL[c.id].mod(m, c); S.mods = m; }
+function policyPool(S) {                       // the deck: every allowed policy that is not currently in force
+  const active = S.policies.map((c) => c.id);
+  return POLICIES.filter((p) => !S.cfg.excludePolicies.includes(p.id) && !active.includes(p.id));
+}
+const makeCard = (S, def) => (def.group ? { id: def.id, gi: Math.floor(S.R() * 8) } : { id: def.id });
+
+// A card takes effect. With two policies already in force the drawer (who < 0: nobody, the oldest goes) picks one to replace.
+function enact(S, card, who) {
+  const def = POL[card.id], name = who >= 0 ? S.players[who].name : 'Caretaker';
+  if (def.once) { L(S, who, name + ' enacts ' + policyLabel(S, card)); def.act(S, who); return; }
+  if (S.policies.length >= MAX_POLICIES) {
+    let idx = 0;
+    if (who >= 0 && S.players[who].human) {
+      const pick = ask(S, { type: 'replace', pid: who, prompt: 'Two policies are already in force. Which one does ' + policyLabel(S, card) + ' replace?', card: policyLabel(S, card),
+        options: S.policies.map((c, i) => ({ id: 'r' + i, label: 'Replace ' + policyLabel(S, c) })) });
+      idx = +pick.slice(1);
+    } else if (who >= 0) {
+      let best = 1e9; S.policies.forEach((c, i) => { const sc = POL[c.id].score(S, who, c); if (sc < best) { best = sc; idx = i; } });
+    }
+    L(S, who, name + ' replaces ' + policyLabel(S, S.policies[idx]));
+    S.policies.splice(idx, 1);
   }
-  S.policyLabel = chosen.label; S.policyBy = gid;
-  L(S, gid, (caretaker ? 'Caretaker policy: ' : 'Policy: ') + chosen.label);
-  chosen.apply();
+  S.policies.push(card); recomputeMods(S);
+  L(S, who, name + ' enacts ' + policyLabel(S, card));
+}
+// Government draws three cards, keeps one (the other two go back to the deck).
+function govDraw(S, p) {
+  const c = S.cfg;
+  if (c.forcePolicy === 'none') return;
+  if (c.forcePolicy && c.forcePolicy !== 'random') { enact(S, makeCard(S, POL[c.forcePolicy]), p.id); return; }
+  const pool = policyPool(S), hand = [];
+  const n = c.forcePolicy === 'random' ? 1 : Math.min(3, pool.length);
+  for (let k = 0; k < n; k++) { const d = pool.splice(Math.floor(S.R() * pool.length), 1)[0]; hand.push(makeCard(S, d)); }
+  if (!hand.length) return;
+  let chosen = hand[0];
+  if (hand.length > 1) {
+    if (p.human) {
+      const id = ask(S, { type: 'policy', pid: p.id, prompt: 'You are the government. You drew three policies. Keep one; the others go back to the deck.', options: hand.map((h) => ({ id: h.id, label: policyLabel(S, h) })) });
+      chosen = hand.find((h) => h.id === id);
+    } else { let best = -1e9; for (const h of hand) { const sc = POL[h.id].score(S, p.id, h); if (sc > best) { best = sc; chosen = h; } } }
+  }
+  enact(S, chosen, p.id);
+}
+// Policy tile: draw one card; it takes effect at once.
+function policyTile(S, p) {
+  if (S.cfg.forcePolicy) return;
+  const pool = policyPool(S); if (!pool.length) return;
+  const card = makeCard(S, sample(S, pool));
+  L(S, p.id, p.name + ' draws a Policy card');
+  enact(S, card, p.id);
 }
 
 // ---------------------------------------------------------------- government
 function becomeGov(S, p) {
   if (!S.cfg.govEnabled) return;
-  S.gov = p.id; S.strikes = 0; S.mods = newMods(); S.stats.govTerms++; p.govSince = S.round;
+  S.gov = p.id; S.strikes = 0; S.stats.govTerms++; p.govSince = S.round;
   L(S, p.id, p.name + ' becomes the government');
-  installPolicy(S, p.id, false);
+  govDraw(S, p);
+}
+function caretaker(S) {
+  if (S.cfg.forcePolicy) return;
+  const pool = policyPool(S); if (!pool.length) return;
+  enact(S, makeCard(S, sample(S, pool)), -1);
 }
 function removeGov(S) {
   if (S.gov < 0) return;
   S.stats.govEnds++;
   L(S, S.gov, S.players[S.gov].name + ' loses the government seat');
-  S.gov = -1; S.strikes = 0; S.mods = newMods();
-  installPolicy(S, -1, true);               // caretaker event: random policy applies until next government
+  S.gov = -1; S.strikes = 0;
+  caretaker(S);                            // vacant seat: one free policy is drawn at random
 }
 function giveStrike(S) {
   if (S.gov < 0) return;
@@ -525,10 +592,9 @@ function settleTax(S, payer, gov, amt) {
 
 // ---------------------------------------------------------------- cards (EV~0 placeholders until real card text exists)
 const KARMA = [{ m: 100 }, { m: 50 }, { m: 150 }, { m: -100 }, { m: -50 }, { m: -150 }, { adv: 0 }, { prison: 1 }, { each: 20 }, { each: -20 }, { back: 3 }, { m: 60 }];
-const POLICYCARDS = [{ m: 60, n: 'Infrastructure bill' }, { m: -60, n: 'Property levy' }, { toGov: 40, n: 'Licence fee' }, { m: 40, n: 'Tax rebate' }, { m: -50, n: 'Compliance audit' }, { m: -30, n: 'Inspection fee' }, { m: 80, n: 'Subsidy' }, { toGov: 60, n: 'Permit fee' }, { m: -80, n: 'Emergency levy' }, { m: 30, n: 'Small business grant' }];  // laws only: money, never movement
 const CHEATCARDS = [{ pass: 'overcharge' }, { pass: 'overcharge' }, { pass: 'underpay' }, { pass: 'underpay' }, { pass: 'taxDodge' }, { pass: 'taxSkim' }];
 
-const DECK_NAME = { karma: 'Karma', policy: 'Policy', cheat: 'Cheat' };
+const DECK_NAME = { karma: 'Karma', cheat: 'Cheat' };
 function cardText(card) {
   if (card.n) return card.n + ': ' + cardText({ ...card, n: undefined });
   if (card.pass) return { overcharge: 'Overcharge card: next time you collect rent you may claim extra with no risk', underpay: 'Underpay card: next time you owe rent you may pay less with no risk', taxDodge: 'Tax Dodge card: your next rent tax is waived', taxSkim: 'Tax Skim card: as government, your next tax collection is doubled' }[card.pass];
@@ -579,7 +645,7 @@ function buy(S, p, i) {
   collectTax(S, p, S.cfg.purchaseTaxMult);
 }
 
-const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', police: 'the Police corner', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
+const TILE_LABEL = { start: 'Double Down', karma: 'Karma', policy: 'Policy', cheat: 'Cheat', prison: 'Prison (just visiting)', judge: 'the Judge', gotoprison: 'Go to Prison', taxpct: 'Income Tax (10% of cash)', taxflat: 'Income Tax ($75)' };
 const tileLabel = (i) => TILES[i].name && TILES[i].t !== 'start' ? TILES[i].name : TILE_LABEL[TILES[i].t];
 function strikeOrNot(S, p) {
   if (p.human) {
@@ -617,9 +683,9 @@ function land(S, p) {
     case 'taxpct': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(p.cash * t.pct * S.mods.incomeTaxMult), null); break;
     case 'taxflat': if (!(c.poorExemptTiles && p.cls === 'poor')) pay(S, p, Math.round(t.amt * S.mods.incomeTaxMult), null); break;
     case 'karma': drawCard(S, p, KARMA, 'karma'); break;
-    case 'policy': drawCard(S, p, POLICYCARDS, 'policy'); break;
+    case 'policy': policyTile(S, p); break;
     case 'cheat': drawCard(S, p, CHEATCARDS, 'cheat'); break;
-    case 'police': break;                       // corner tile: nothing happens (prison is reached only by a Karma card or three doubles)
+    case 'gotoprison': goToPrison(S, p); break;   // the Prison corner itself (tile 10) is only a visit
   }
 }
 
@@ -753,7 +819,7 @@ function setupGame(cfgIn, classes, seed, meta) {
   const cfg = Object.assign({}, DEFAULT_CFG, cfgIn);
   if (!cfg.rentTable) cfg.rentTable = makeRentTable(cfg.rentScale, cfg.officeMult[1]);
   const S = { cfg, R: rng(seed), round: 0, owner: new Array(40).fill(-1), level: new Array(40).fill(0), gov: -1, strikes: 0,
-    mods: newMods(), players: [], stats: newStats(), over: false, answers: [], ai: 0, log: null, nw: { 10: null, 20: null } };
+    mods: newMods(), policies: [], players: [], stats: newStats(), over: false, answers: [], ai: 0, log: null, nw: { 10: null, 20: null } };
   classes.forEach((cls, i) => S.players.push({ id: i, name: (meta.names && meta.names[i]) || 'P' + (i + 1), human: !!(meta.humans && meta.humans[i]), cls, cash: cfg.start[cls] + cfg.seatBonus * i, pos: 0, prison: 0, bankrupt: false, passes: [], ps: { bought: 0, offices: 0, trades: 0, bribes: 0, rentIn: 0, rentOut: 0, taxPaid: 0, taxIn: 0 }, govRounds: 0, govCheatRate: cheatRates(S, { cls })[1] }));
   return S;
 }
@@ -805,14 +871,16 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { _t: { setupGame, pay, land, POLICYCARDS, KARMA, assetValue }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
 
 return module.exports; })();
+const STATES = {"Oregon":"M16.9 17.7L17.8 17.6L18.9 19.4L21.7 18.8L24.0 20.4L24.9 22.2L25.5 26.9L30.9 28.6L35.8 26.1L38.9 25.8L41.0 26.1L42.3 26.6L42.7 27.6L43.9 26.9L45.8 27.1L48.6 25.5L50.3 26.3L53.2 25.8L55.9 24.3L59.1 23.8L60.2 22.8L61.1 23.1L65.0 22.7L66.6 21.7L89.1 21.7L90.8 24.4L91.5 24.4L93.2 25.6L94.0 27.7L91.7 32.0L91.1 34.7L89.8 36.5L89.6 38.8L88.9 40.0L87.7 40.7L86.4 44.0L85.7 44.6L85.5 46.0L86.1 46.9L85.8 47.6L86.3 48.0L87.1 47.7L87.7 48.5L88.5 48.3L89.3 49.6L88.4 50.7L88.8 52.2L87.9 54.9L87.9 82.3L9.7 82.3L8.9 81.6L8.3 80.9L7.4 77.2L7.8 73.7L7.5 72.3L6.4 71.1L6.0 69.5L7.1 67.1L7.9 63.0L7.6 62.5L9.2 59.5L10.4 53.3L11.2 40.3L12.4 32.6L12.7 26.8L12.1 22.5L12.7 22.0L12.8 20.6L12.0 18.1L13.6 19.3L13.5 18.8L14.7 18.4L15.1 18.8Z","Washington":"M28.1 34.2L29.3 31.3L30.2 31.4L30.2 32.1L31.1 33.0L29.8 33.1L28.7 34.1L28.8 34.4L29.7 34.3L30.2 34.8L30.7 37.7L30.8 36.3L32.5 37.4L32.8 38.7L32.5 39.5L31.9 39.4L31.5 38.1L30.6 38.5L30.7 38.1L29.9 37.4L29.8 35.3L29.1 35.4ZM23.2 28.1L24.3 27.6L25.0 28.5L25.7 28.6L24.9 27.6L26.4 26.1L28.4 27.0L27.7 27.7L28.1 28.6L27.6 29.8L27.7 30.8L26.9 31.0L26.3 30.3L25.1 30.3L23.8 29.4ZM92.7 21.4L92.3 65.1L94.0 68.4L93.3 69.7L94.0 71.2L70.7 71.1L69.1 72.2L65.1 72.7L64.1 72.4L63.0 73.5L59.7 74.0L56.9 75.7L53.8 76.2L52.1 75.3L49.2 77.1L47.3 76.9L46.0 77.6L45.6 76.6L44.2 76.0L43.5 76.2L42.0 75.7L39.7 76.2L38.9 76.0L33.8 78.7L29.5 77.6L28.2 76.8L27.6 71.8L26.6 69.7L24.2 68.0L21.4 68.7L20.2 66.7L18.0 66.7L17.4 66.1L15.7 67.1L14.0 65.9L13.4 66.7L13.5 60.6L14.0 61.5L14.1 64.8L14.8 64.8L14.4 62.9L14.9 63.4L15.5 62.2L14.7 60.6L16.1 59.2L15.5 58.7L14.5 59.1L14.6 59.4L14.0 59.4L13.2 58.7L12.7 56.1L13.0 56.0L13.3 56.7L15.8 55.4L14.0 54.7L14.0 54.0L12.9 53.8L12.5 54.2L12.9 55.5L12.2 55.8L12.2 52.3L11.6 49.8L10.6 48.6L9.5 42.3L8.7 41.0L7.2 39.8L6.7 38.2L6.0 35.2L6.8 32.4L6.2 31.5L14.5 35.2L17.6 35.2L18.8 35.7L22.7 36.0L24.0 35.0L25.1 36.6L26.4 36.4L26.9 38.0L27.5 37.2L26.9 36.1L28.2 35.6L28.3 36.0L27.7 36.5L28.1 37.2L28.9 36.2L29.2 37.7L28.6 37.8L29.9 39.8L28.9 40.1L28.0 42.9L27.4 43.0L27.6 41.1L24.3 46.9L23.8 48.6L25.2 48.7L26.5 48.1L26.6 47.5L24.9 48.4L24.2 48.0L25.9 44.8L28.3 43.4L29.1 41.3L30.3 40.3L30.0 38.9L30.8 39.5L31.4 42.2L30.5 42.2L31.2 44.0L31.2 44.8L30.6 45.3L30.6 45.8L31.2 46.1L30.3 49.1L30.6 49.8L30.0 50.9L28.9 49.8L29.2 48.4L28.6 49.0L28.3 49.9L29.6 51.1L28.7 52.4L27.3 50.3L27.8 48.9L27.5 48.5L27.1 50.0L27.1 51.8L27.6 51.6L28.1 52.5L29.2 52.8L30.1 51.6L30.8 49.3L31.8 50.1L32.0 49.2L33.1 48.7L32.0 45.0L32.9 44.4L31.9 43.6L32.6 42.4L32.3 41.1L32.9 40.5L33.3 38.8L34.2 38.4L34.2 37.4L32.7 35.9L32.3 34.1L31.7 34.1L31.4 34.8L32.5 37.0L31.0 35.7L30.8 33.8L31.5 33.5L32.2 33.8L32.6 33.2L32.2 32.5L31.1 31.9L30.6 30.6L29.4 31.1L29.3 30.0L28.7 30.2L28.9 29.7L29.8 29.3L30.7 30.2L31.5 30.1L31.1 28.6L32.0 28.0L31.1 27.1L31.3 25.5L30.7 25.1L29.6 25.7L30.0 26.4L29.2 25.8L29.5 25.0L28.7 24.8L28.7 23.9L27.9 23.1L28.3 22.8L28.1 22.3L27.6 22.1L28.2 21.3Z","Arkansas":"M6.0 12.3L85.2 12.3L85.3 13.9L86.7 14.7L86.4 17.2L82.2 21.1L81.2 23.2L92.6 23.1L94.0 24.7L94.0 25.5L92.5 25.1L91.9 26.0L93.2 26.7L91.8 27.3L91.2 28.2L90.1 28.7L89.5 28.3L88.6 29.0L89.0 30.3L89.5 30.6L90.3 30.2L90.5 30.9L88.8 31.7L88.9 32.6L89.5 32.8L89.3 33.6L87.9 32.5L87.3 32.7L87.0 33.8L87.6 34.6L86.9 35.9L86.4 34.3L84.9 35.6L84.7 36.4L85.5 36.5L85.6 35.7L86.6 36.4L86.0 38.1L85.0 38.3L85.2 39.1L86.2 39.3L86.6 39.8L85.8 40.6L86.7 41.7L86.1 42.1L85.3 41.7L84.8 42.2L84.2 44.1L82.6 43.8L82.4 44.7L83.5 45.8L83.5 46.6L80.4 48.2L80.1 47.1L79.4 47.1L79.9 50.3L79.0 50.6L78.8 48.9L77.8 50.3L78.2 51.1L79.5 51.1L79.6 51.7L78.7 52.6L78.0 52.3L78.1 51.4L77.5 51.8L77.5 52.9L78.3 54.6L77.5 55.5L77.8 57.1L76.2 58.1L76.2 59.3L75.6 59.3L75.8 58.3L74.6 58.3L74.3 58.8L74.8 59.6L73.1 60.4L72.9 61.8L71.9 61.0L71.3 61.5L72.2 62.3L73.4 62.3L73.6 62.7L72.7 63.3L71.7 62.7L71.0 63.2L71.5 64.2L72.2 64.1L72.4 64.6L71.9 65.7L70.4 65.8L70.8 66.7L70.1 67.0L69.8 66.2L68.8 66.6L68.6 67.1L70.0 67.7L68.9 69.2L69.3 70.2L70.3 70.7L69.7 71.3L67.7 71.0L67.6 72.1L68.2 72.6L69.1 72.3L69.6 73.3L68.8 73.6L67.3 72.5L66.3 72.8L66.1 73.4L67.7 74.3L67.8 74.9L66.1 75.7L66.9 76.8L66.0 78.3L67.1 78.0L67.1 77.1L68.0 77.6L67.7 78.6L66.4 79.1L67.1 79.6L68.2 79.3L68.8 78.0L69.1 78.6L67.7 80.2L67.7 81.4L68.4 82.7L68.6 81.9L69.2 81.6L69.4 82.1L68.5 83.0L68.5 84.9L66.9 84.7L66.6 85.5L68.0 86.6L67.2 87.7L16.2 87.4L16.2 75.9L15.2 75.5L14.8 75.9L13.7 75.0L13.0 75.9L11.7 75.4L11.5 75.9L11.0 75.6L10.6 76.1L10.0 75.9L10.1 75.2L8.9 74.9L8.9 73.9L8.4 74.0L9.3 36.1Z","Oklahoma":"M6.0 28.7L92.1 28.7L92.1 35.0L94.0 48.9L93.4 71.0L93.1 71.3L92.4 70.5L91.2 70.4L90.5 69.6L89.5 69.7L88.5 68.2L87.7 68.2L85.8 67.0L85.2 68.0L82.6 68.0L82.0 67.3L79.6 68.6L78.6 67.9L78.5 68.2L76.4 68.5L76.1 69.5L74.9 69.4L74.6 70.3L74.2 70.3L73.5 69.3L72.7 69.3L72.4 68.7L71.4 68.4L71.9 67.8L71.0 67.6L70.7 68.6L70.0 68.6L69.9 68.2L68.8 68.1L68.4 67.0L67.7 67.1L67.8 67.9L67.2 68.5L66.7 68.3L67.1 68.8L66.4 70.0L65.5 68.9L65.9 68.5L65.5 67.5L65.0 68.2L64.2 68.1L63.8 68.7L63.1 68.7L62.9 67.7L61.9 67.8L60.9 66.6L59.1 68.3L57.7 68.0L57.9 66.6L56.5 66.4L56.3 64.5L55.6 65.0L53.6 64.5L53.1 65.4L52.4 65.7L50.7 64.4L49.5 64.8L47.2 63.7L45.1 63.8L44.4 61.4L43.2 60.7L43.0 61.7L41.8 61.3L41.2 61.2L40.9 61.8L39.8 61.6L37.6 59.2L36.8 59.4L36.8 35.0L6.0 35.0Z","Texas":"M30.4 8.2L50.6 8.3L50.6 23.4L51.0 23.3L52.5 24.8L54.6 24.9L54.7 24.3L55.5 24.7L56.0 26.1L57.3 26.1L58.8 26.8L59.6 26.5L60.7 27.3L61.5 26.6L62.8 26.9L63.2 26.6L63.4 27.8L64.3 27.9L64.2 28.8L65.1 28.9L66.3 27.9L66.9 28.6L67.6 28.6L67.7 29.2L69.2 28.5L69.8 30.1L70.3 29.3L70.1 29.0L71.2 28.2L71.4 28.9L72.2 29.2L72.8 28.6L73.4 28.7L73.1 29.0L74.5 29.6L74.9 30.2L75.4 29.7L76.2 29.7L76.4 29.1L77.8 28.7L78.5 29.1L80.0 28.3L80.5 28.8L82.1 28.8L82.5 28.1L84.3 28.9L84.9 29.8L85.6 29.8L87.3 30.8L87.7 30.6L88.1 31.3L89.5 31.0L90.5 31.3L90.5 43.6L92.0 45.3L91.8 46.6L92.5 47.2L93.4 50.0L93.9 49.9L94.0 51.1L93.8 52.7L92.5 54.9L92.8 58.7L91.2 60.8L91.9 61.7L89.9 61.9L85.9 64.1L85.5 64.1L86.3 63.3L87.5 62.9L87.1 62.5L85.6 62.7L86.1 61.6L85.7 60.9L85.0 61.7L84.4 61.5L83.9 62.6L84.7 63.1L84.8 64.6L83.0 65.5L83.0 66.1L85.2 64.3L85.9 64.4L81.5 68.1L75.1 71.6L70.6 75.6L68.7 79.3L68.2 81.5L68.3 84.3L69.6 89.9L68.8 86.3L68.2 86.1L68.6 86.0L68.0 83.5L68.2 79.9L70.1 75.5L71.2 74.1L74.4 72.1L74.5 71.7L72.8 72.4L72.2 71.6L72.0 73.1L71.1 73.9L70.4 73.4L69.6 73.8L69.2 74.2L70.3 74.0L70.5 74.5L69.4 76.2L67.3 75.7L69.0 77.2L67.9 80.2L67.2 80.5L67.2 79.8L66.4 80.5L67.8 80.6L67.7 85.7L68.8 88.4L68.6 89.3L69.6 90.0L69.7 90.9L68.3 91.1L68.2 91.8L67.2 91.4L66.3 90.3L62.6 90.1L60.8 88.8L59.6 88.7L58.6 87.7L56.7 87.4L55.5 83.9L54.3 82.5L54.3 80.7L53.7 80.2L53.8 78.2L51.4 76.4L51.0 75.0L48.6 72.6L48.3 70.9L47.2 69.7L45.2 65.1L43.5 63.4L42.1 62.9L42.2 62.1L41.9 62.5L41.1 61.1L36.8 60.9L35.1 60.1L34.6 61.0L32.7 61.2L31.7 62.9L31.2 65.4L30.5 65.6L29.7 67.1L28.6 67.1L25.1 65.0L23.5 64.5L20.3 62.0L19.2 59.8L19.0 57.3L18.0 56.1L17.5 54.4L14.4 52.5L10.6 48.5L9.0 47.7L7.8 45.6L6.1 44.6L6.2 43.5L30.0 43.5Z","Indiana":"M31.6 7.2L32.6 7.9L33.3 7.6L33.7 7.8L33.4 8.6L36.8 9.0L43.5 6.0L77.7 6.0L77.5 64.6L76.2 65.8L77.3 67.7L76.6 68.5L76.8 69.2L77.8 69.3L78.1 69.8L77.3 70.6L77.7 71.5L74.8 71.8L71.8 73.7L70.7 73.5L70.1 72.7L67.5 72.7L66.8 73.3L67.4 77.0L66.0 78.6L64.2 79.3L63.0 82.3L61.8 83.1L61.0 82.6L60.4 82.9L59.0 85.4L58.8 88.4L56.9 89.2L56.7 89.9L55.9 88.8L54.5 88.7L53.0 87.7L52.9 85.9L51.6 84.7L51.1 84.7L51.9 86.0L50.6 86.6L50.2 86.2L49.6 86.7L50.2 87.1L49.8 87.9L48.7 88.0L48.9 90.5L47.5 90.7L47.4 91.9L46.7 92.4L46.3 92.0L46.6 91.0L46.0 90.8L45.3 91.3L44.7 90.9L44.0 89.2L43.0 89.2L42.1 90.2L40.4 90.7L39.7 91.3L39.4 93.1L38.3 93.7L37.9 92.5L36.8 92.3L34.1 90.4L32.9 90.3L32.0 91.0L30.3 89.6L29.9 90.8L30.6 92.0L29.8 92.8L29.1 92.7L29.0 91.1L26.4 91.7L25.7 90.7L25.2 90.6L24.6 91.4L25.2 93.1L24.5 94.0L22.4 93.4L22.2 92.7L22.9 92.9L21.9 91.1L23.4 91.3L22.5 90.7L23.4 89.5L23.4 88.3L22.9 87.8L24.1 87.5L24.2 86.8L23.5 87.1L24.8 85.7L23.7 83.5L24.3 83.7L24.8 82.4L25.1 83.0L25.6 82.3L26.0 82.9L28.1 79.2L28.0 78.5L29.5 77.7L30.0 74.9L31.3 74.0L32.1 72.6L31.2 70.0L31.8 67.9L30.7 67.1L30.8 65.6L29.8 64.6L29.6 63.2L30.8 62.1L30.2 61.1L30.4 60.0L31.5 59.2Z","Michigan":"M46.1 93.1L48.1 91.3L50.5 86.6L51.8 81.8L51.8 76.1L48.8 68.0L49.8 65.6L49.1 62.1L51.4 58.1L51.9 55.1L51.5 53.4L53.1 52.7L53.6 50.4L54.1 50.6L54.6 49.7L55.8 49.9L57.7 46.7L58.4 46.4L58.5 46.8L57.8 47.2L58.1 48.6L57.3 49.6L57.8 49.4L57.8 50.2L57.3 51.3L57.8 52.4L58.6 49.6L59.0 49.3L58.0 52.5L58.5 52.6L59.8 50.2L60.0 45.6L61.6 44.4L64.4 43.9L62.7 42.8L62.4 41.4L64.1 39.6L63.4 38.9L65.5 39.1L65.7 38.5L68.7 40.4L71.1 40.6L72.6 42.6L73.8 42.6L77.0 44.5L78.0 44.4L79.1 45.6L78.8 45.9L80.2 48.9L78.9 48.3L78.4 48.8L78.6 50.0L79.7 50.8L80.1 53.1L79.6 58.2L78.7 59.1L77.6 59.4L77.2 62.0L76.2 62.3L76.2 62.9L74.4 63.3L73.6 66.2L74.0 67.2L74.6 67.6L74.9 67.2L76.2 68.3L78.2 66.5L78.0 65.9L78.6 64.3L78.8 64.9L79.4 64.6L79.6 64.2L78.9 63.9L79.7 63.9L80.2 63.1L82.2 62.7L83.6 61.8L85.3 62.9L86.2 64.8L87.3 73.3L88.4 76.8L87.3 81.6L85.8 82.9L85.5 81.8L86.4 80.9L85.9 80.6L84.7 81.0L84.9 82.2L84.3 82.2L84.0 82.8L83.8 84.7L82.1 85.6L81.5 86.7L81.5 88.7L78.5 92.5L78.4 93.5L65.4 94.0L65.4 93.1ZM22.8 10.3L28.5 6.7L30.7 6.0L28.4 8.4L25.2 9.8L26.1 10.1L24.0 10.9ZM11.6 28.0L15.4 26.5L17.6 24.6L21.0 24.3L22.8 23.4L23.9 22.3L25.6 22.0L27.0 20.2L29.3 18.8L31.1 16.9L33.1 15.9L36.7 15.7L37.5 16.2L37.6 16.7L35.2 16.9L35.4 17.4L32.6 19.4L32.4 20.3L30.6 22.5L30.1 25.4L31.2 23.9L33.4 22.6L32.1 24.4L34.0 23.2L36.6 23.6L38.7 25.1L39.6 26.9L40.7 27.7L41.0 28.9L43.4 29.0L44.2 28.5L45.5 29.7L46.2 29.7L46.4 29.2L47.3 29.7L47.2 28.3L47.7 28.1L47.8 29.1L48.4 29.4L52.7 26.6L59.0 26.5L61.1 25.5L64.1 25.3L63.3 26.2L63.0 28.5L63.3 29.1L65.5 29.6L67.1 29.1L67.5 30.1L68.6 29.8L69.6 28.8L70.4 29.0L71.0 28.4L71.9 28.5L72.0 32.5L71.1 32.5L70.8 33.3L72.0 33.2L72.9 33.9L72.5 34.4L73.3 35.2L74.4 35.8L74.7 35.3L75.1 35.7L75.4 35.4L74.9 34.3L76.8 34.3L78.2 35.9L77.4 36.9L72.1 36.0L69.6 36.6L66.9 35.0L66.1 36.4L66.4 37.7L66.0 37.9L63.4 35.5L60.6 34.5L58.7 34.4L56.9 36.2L55.0 36.1L54.8 36.8L53.3 36.1L51.3 36.5L50.5 38.5L48.4 39.7L48.1 41.0L47.1 40.2L48.0 38.6L48.4 38.7L48.8 37.2L48.4 37.1L47.8 37.9L46.5 37.6L46.0 39.4L44.8 40.1L44.2 37.9L43.8 39.6L42.8 40.3L41.3 43.5L38.5 47.6L38.7 47.9L38.1 47.8L37.3 46.6L38.1 44.2L37.7 43.9L36.2 44.6L36.0 44.1L36.8 42.5L37.0 41.1L36.5 40.3L36.9 40.1L36.0 39.0L33.5 38.1L34.1 37.5L33.8 36.7L29.9 35.4L28.4 35.8L24.3 33.8L14.5 31.1L13.5 28.9L11.8 28.5Z","Ohio":"M9.8 12.9L35.3 12.0L35.3 12.6L36.8 13.2L37.6 12.8L40.1 14.5L41.8 15.0L45.1 17.4L46.3 16.9L46.4 15.9L46.9 15.6L47.8 16.8L49.1 16.7L49.1 17.5L51.0 19.5L53.6 20.7L62.4 17.4L64.9 18.2L67.6 18.1L76.1 11.4L81.3 9.0L90.5 6.0L90.5 39.0L88.3 39.5L87.7 40.6L89.0 43.3L89.0 46.8L86.9 51.0L86.9 52.2L86.3 52.8L86.0 57.0L85.1 56.7L85.4 58.0L84.7 58.5L84.7 59.7L83.9 60.7L84.6 61.8L84.0 62.3L83.7 64.1L82.6 64.3L77.5 69.7L74.2 70.9L73.8 69.8L72.6 69.4L70.9 71.0L70.7 72.8L68.6 72.6L68.4 73.8L67.2 74.9L67.4 76.9L66.1 77.3L67.0 78.9L66.7 81.2L66.1 80.7L64.7 82.4L64.0 82.0L64.5 81.2L63.7 79.5L63.0 79.5L62.1 78.6L59.9 81.9L59.9 83.3L58.5 84.4L59.4 88.7L59.0 89.4L57.9 89.2L57.1 89.8L56.6 92.9L52.6 94.0L51.4 93.6L51.3 92.6L49.0 90.2L47.6 90.1L46.7 89.3L46.1 87.0L46.3 86.0L45.8 85.3L43.4 86.0L40.9 88.7L38.9 88.7L38.0 89.2L36.9 87.8L34.0 86.7L32.2 87.1L31.3 88.5L29.4 87.9L29.1 86.8L28.1 86.3L27.8 85.6L25.9 84.6L23.7 85.0L21.0 84.1L20.6 82.2L18.9 78.7L16.9 78.0L16.6 76.5L16.1 76.4L15.6 77.0L14.6 76.9L13.7 77.5L10.8 75.7L9.5 76.8Z","Alabama":"M26.5 6.2L66.7 6.4L73.2 45.3L74.2 47.1L74.5 49.5L76.6 53.5L76.1 55.4L77.7 56.5L75.2 58.8L75.2 61.1L73.9 64.3L74.1 66.9L75.2 68.3L75.3 70.2L74.7 74.3L74.3 74.6L74.4 76.3L75.5 77.7L76.0 79.7L35.8 79.8L35.4 82.5L36.8 84.4L38.8 85.7L39.0 86.8L38.2 88.4L38.3 89.3L39.4 90.1L38.4 90.6L38.0 91.9L37.5 92.2L37.9 92.5L32.7 93.9L29.6 93.9L30.6 93.3L31.3 93.7L33.2 93.3L33.4 92.7L31.0 90.6L30.7 89.1L31.2 88.0L31.0 86.8L30.6 86.0L29.5 85.5L28.7 86.2L27.5 92.2L26.7 92.3L26.7 91.7L25.6 91.1L23.5 91.3L22.3 63.3L28.1 8.1L27.2 7.6Z","North Carolina":"M32.3 33.4L47.7 33.9L90.0 33.8L91.2 38.6L93.3 43.1L91.8 40.6L91.4 40.5L90.1 35.5L88.7 34.1L88.2 34.3L88.4 34.9L89.4 35.3L90.6 39.6L89.4 37.5L89.0 37.4L89.1 38.1L89.6 38.5L88.5 38.3L86.8 36.9L88.0 38.6L86.9 39.0L86.1 38.3L86.5 39.4L84.1 38.3L85.7 39.3L82.9 40.4L81.9 40.0L81.5 38.7L81.7 37.1L81.2 38.7L82.0 41.3L88.0 40.6L88.5 41.0L88.0 42.3L88.2 44.6L89.2 41.0L90.5 41.0L91.4 42.7L91.3 45.1L90.9 45.6L89.7 45.7L87.2 48.7L83.8 48.2L82.8 46.5L83.9 46.4L84.1 46.0L82.3 46.5L82.9 48.0L78.5 46.4L79.0 47.3L83.7 48.8L84.0 49.5L83.0 51.5L80.7 53.1L78.9 51.9L78.9 52.6L81.1 53.6L83.8 52.5L83.9 51.8L84.7 53.0L85.3 53.0L85.0 52.2L85.7 52.5L85.8 53.4L84.6 54.4L83.4 56.5L82.8 56.3L82.5 55.3L82.5 56.2L82.0 56.2L83.4 56.9L88.0 51.7L88.3 52.0L84.8 55.3L83.3 57.7L83.2 57.0L81.9 56.4L78.4 56.8L73.2 59.8L70.5 62.8L69.2 66.6L67.0 65.9L63.4 66.6L52.2 55.0L41.0 54.9L41.1 53.4L39.6 51.4L38.6 52.1L38.6 50.9L25.4 50.5L25.2 50.1L21.5 51.8L18.0 52.7L6.0 52.8L6.3 49.9L7.1 49.4L8.2 49.7L9.0 49.0L9.0 47.7L10.3 46.4L11.5 45.8L14.3 45.8L17.6 43.4L19.2 43.3L20.1 42.1L20.0 41.4L20.4 41.1L20.9 41.5L22.8 39.7L23.0 40.9L23.5 41.1L25.6 39.1L26.9 38.6L27.6 38.7L27.7 39.2L28.8 38.9L30.0 36.8L31.1 36.2L32.0 36.4L31.6 35.6Z","Georgia":"M12.0 6.3L51.9 6.0L51.7 7.2L49.9 8.3L48.4 10.0L48.2 12.0L49.9 13.4L50.9 13.5L52.2 15.2L53.5 16.0L55.6 16.0L56.2 18.0L57.7 20.2L58.1 22.1L60.1 24.4L60.7 26.0L63.9 28.1L65.6 29.7L66.4 32.0L68.8 33.2L69.8 34.7L70.7 35.2L70.5 37.4L72.1 38.8L71.9 39.2L72.7 39.9L73.3 39.8L73.6 41.2L75.7 42.1L77.7 43.8L77.4 44.9L78.2 46.7L78.7 46.9L78.7 49.6L79.2 50.5L79.0 51.2L79.6 51.9L81.1 52.4L82.4 54.1L82.2 54.6L83.6 57.5L83.0 58.2L83.7 59.3L83.7 60.7L84.9 61.3L85.5 61.0L86.8 62.2L88.0 62.4L87.7 63.5L86.9 64.0L86.3 63.7L86.0 64.5L86.6 64.6L85.7 65.6L84.5 65.2L84.3 66.1L84.9 66.3L84.4 67.3L83.4 68.2L82.3 68.2L83.4 68.7L83.4 70.0L83.0 71.0L81.4 71.5L81.4 71.8L82.3 71.7L82.7 72.0L81.4 74.2L80.8 77.9L79.1 79.3L78.7 81.6L77.6 82.3L78.4 82.7L79.0 82.3L79.1 83.6L78.2 86.2L78.4 87.4L74.0 86.7L70.4 85.1L68.9 86.6L68.8 88.4L69.4 89.9L68.9 93.8L66.8 94.0L66.2 92.8L66.1 90.0L23.9 87.3L23.1 86.5L21.5 80.8L20.0 78.3L19.8 76.6L20.2 76.3L20.9 72.0L20.8 70.1L19.7 68.7L19.4 65.9L20.8 62.6L20.8 60.3L23.4 57.9L21.7 56.8L22.2 54.9L20.0 50.7L19.7 48.2L18.7 46.4Z","Maryland":"M6.2 27.1L79.3 27.0L81.3 59.2L94.0 59.4L93.3 62.6L90.2 70.2L82.6 71.0L82.2 72.2L80.8 71.5L79.5 71.6L77.9 73.0L77.3 73.0L77.7 70.0L78.9 69.4L77.7 69.3L77.8 68.4L78.6 67.5L77.1 67.3L76.3 68.0L76.0 67.4L76.3 66.1L78.2 65.5L77.8 64.7L77.1 65.0L76.8 64.2L77.9 61.7L76.8 62.2L76.3 64.6L75.8 64.6L75.0 62.9L75.8 62.7L75.7 61.6L75.1 61.4L74.2 63.1L74.6 63.7L74.0 65.1L73.7 64.5L72.5 65.0L71.9 64.7L70.7 62.9L70.1 62.6L70.2 61.7L68.5 58.4L69.9 58.0L70.3 57.2L69.7 57.3L69.1 56.2L69.7 55.4L70.5 54.9L70.9 55.4L71.8 54.9L71.9 55.6L74.6 56.5L73.5 55.0L71.2 53.8L70.1 52.1L69.7 52.7L68.9 52.3L68.8 53.6L68.3 53.4L68.5 51.2L69.8 49.2L70.8 50.2L71.4 50.0L71.1 47.2L70.6 46.9L69.4 47.9L68.5 47.8L68.6 48.9L67.7 49.2L68.0 47.0L69.2 44.8L69.7 45.9L71.1 46.1L71.9 45.4L71.5 44.2L72.3 43.0L71.1 43.2L71.2 45.1L70.4 44.7L70.6 43.3L69.7 41.7L70.8 38.7L71.6 37.8L71.5 37.3L73.0 35.9L75.1 36.1L74.3 35.5L75.6 34.0L74.9 33.9L75.8 31.2L73.3 31.7L72.9 32.8L74.0 34.0L70.7 36.4L70.2 35.8L70.7 34.6L70.1 34.0L69.5 36.0L70.1 36.8L69.6 37.8L69.2 35.7L68.1 35.4L68.5 37.6L67.9 37.5L67.5 38.4L68.4 38.9L66.4 40.4L65.4 40.3L65.3 39.7L63.7 38.7L64.7 40.9L66.7 42.1L66.4 44.1L67.4 45.1L65.7 46.1L66.2 46.9L66.0 47.8L65.4 47.7L64.9 48.9L65.3 50.1L64.1 51.3L64.7 52.4L64.9 57.2L67.5 61.7L66.9 62.7L65.9 62.5L66.5 63.4L67.2 62.9L67.7 63.3L67.2 64.3L68.8 67.3L68.4 67.8L68.8 69.9L67.4 68.3L66.8 68.2L66.4 66.8L65.9 67.0L65.7 68.2L65.2 67.4L64.7 67.5L63.5 65.4L59.3 64.9L58.8 62.0L58.2 61.7L57.9 62.4L58.5 64.4L56.9 63.5L56.8 62.7L55.8 62.0L55.0 59.5L51.2 61.7L50.4 61.1L49.9 58.6L50.6 56.8L51.7 55.6L53.1 54.9L52.7 53.7L54.5 52.6L54.6 50.7L57.1 48.1L54.5 45.6L53.0 47.1L52.3 46.3L50.4 45.8L50.4 44.7L48.6 43.8L46.2 43.5L45.7 42.6L45.0 42.3L45.1 41.1L46.2 39.6L44.6 38.7L44.2 37.7L40.3 36.9L40.7 35.5L40.4 34.6L39.7 34.3L39.9 33.6L38.5 32.7L37.7 31.2L38.8 30.9L38.8 30.1L36.6 29.7L35.3 30.1L33.6 28.2L31.8 27.7L29.9 29.6L28.5 29.1L27.9 29.9L26.9 29.7L27.6 30.4L26.7 30.4L27.2 31.4L26.2 32.3L22.5 31.8L20.0 30.1L21.0 29.8L20.0 29.6L16.5 34.2L13.8 33.4L12.8 35.0L10.6 36.3L9.9 37.8L9.1 37.8L6.7 40.0L6.0 40.2Z","Virginia":"M89.5 50.7L90.0 50.1L94.0 49.7L92.8 51.7L91.8 51.8L91.1 52.7L89.7 57.3L88.2 59.4L87.8 61.0L86.4 62.2L85.8 59.9L86.8 55.3L88.0 52.8L89.3 51.9L88.6 51.3ZM23.8 56.2L24.2 56.5L23.6 57.3L24.2 57.5L24.2 58.5L26.9 60.6L28.1 60.5L30.2 58.8L31.6 60.2L34.8 59.2L35.5 58.7L35.1 58.2L35.4 57.6L36.3 58.4L38.6 57.0L39.0 56.9L39.4 57.7L41.2 56.6L40.9 55.8L42.1 55.0L41.3 54.1L41.6 53.3L44.6 49.7L45.2 47.7L46.6 46.5L46.3 46.0L47.6 44.3L48.0 42.2L49.2 42.7L49.8 44.0L51.5 44.6L52.6 43.5L54.8 38.8L56.1 39.9L56.9 38.5L58.7 37.0L58.9 37.3L59.2 36.4L61.0 34.6L60.6 34.2L61.7 32.2L61.6 30.6L67.0 35.0L68.1 32.5L69.8 32.8L70.9 33.8L70.2 35.2L70.8 35.8L73.1 36.4L73.0 37.0L74.1 37.3L75.2 38.5L75.2 40.5L74.3 41.1L74.3 41.6L73.1 41.6L72.3 45.0L72.9 45.6L75.2 44.7L76.0 47.2L78.5 48.2L79.7 48.1L80.7 49.7L83.6 51.5L82.9 52.5L83.0 54.1L82.5 54.6L83.0 54.9L82.3 55.2L81.2 54.5L80.7 54.8L80.0 53.1L78.5 52.2L77.2 50.4L76.7 50.1L76.6 50.4L78.4 52.7L79.6 53.4L80.4 55.1L83.0 55.9L82.4 56.6L83.0 56.4L83.3 56.9L83.2 59.2L81.8 58.0L81.4 58.4L82.4 59.7L80.9 60.0L81.2 60.4L82.0 60.3L81.9 61.2L82.4 61.0L83.0 61.6L82.9 63.3L81.6 63.7L79.6 61.7L79.3 60.4L78.2 60.7L77.0 59.8L76.2 60.2L77.7 60.7L78.3 61.3L78.9 60.7L79.2 62.8L81.0 63.9L81.0 64.7L82.4 64.3L82.8 64.8L82.7 63.8L83.3 63.8L85.1 64.5L86.1 64.3L87.5 69.2L43.1 69.3L26.9 68.7L27.2 68.4L6.0 68.6L7.5 67.7L11.6 66.7L12.3 65.2L14.3 64.8L14.4 63.6L15.9 62.7L15.9 61.8L19.8 59.8Z","Pennsylvania":"M6.0 30.3L11.0 28.0L12.1 26.6L12.8 26.5L12.9 27.0L17.4 24.5L17.5 29.9L84.0 29.9L85.0 30.8L85.4 32.6L87.7 33.1L88.3 33.9L87.8 34.5L88.6 34.8L88.7 37.6L88.3 37.8L89.7 40.3L90.3 40.2L91.0 41.1L93.3 41.3L94.0 42.7L93.1 43.0L91.9 44.2L91.2 46.3L89.7 47.7L89.9 48.1L87.3 50.4L88.6 52.5L87.4 54.4L86.8 54.3L86.3 56.1L86.7 56.4L86.4 57.0L86.5 58.4L87.9 58.5L88.4 59.2L88.5 61.6L89.9 61.9L90.3 63.1L93.6 66.8L88.7 69.7L87.4 70.7L87.4 71.9L86.1 72.7L84.0 73.1L83.1 73.9L81.9 73.2L79.4 73.5L77.5 75.5L6.0 75.5Z","Nevada":"M20.7 6.1L79.3 6.1L79.3 79.0L78.2 81.1L77.4 81.3L76.1 79.6L74.1 79.5L72.3 80.3L72.4 81.6L73.2 83.0L72.7 83.9L73.3 86.2L73.1 87.7L74.1 91.5L74.1 92.3L73.4 92.7L73.7 93.0L73.5 94.0L46.5 67.3L20.7 43.7Z","Utah":"M16.1 6.2L56.8 6.0L56.8 23.7L83.9 23.6L83.9 94.0L16.0 94.0Z","Colorado":"M6.1 17.7L93.9 17.7L94.0 82.3L6.2 82.3Z","Connecticut":"M16.9 17.7L47.4 18.6L47.2 20.9L49.5 20.6L50.0 18.6L93.3 19.3L94.0 45.2L93.5 56.1L91.6 56.5L92.0 60.5L90.7 62.0L89.6 61.0L86.8 60.9L83.4 62.2L80.5 62.0L78.4 63.3L75.7 61.8L74.8 63.7L66.8 65.5L66.3 64.5L63.9 64.5L59.5 66.2L58.5 65.1L54.2 65.1L53.1 66.4L50.2 65.2L43.6 66.6L43.2 63.5L41.7 64.4L38.6 68.7L36.6 68.7L33.1 72.5L30.9 71.3L27.0 74.3L25.9 73.6L22.1 75.1L22.9 76.2L21.3 77.9L16.6 78.5L13.0 81.3L11.5 80.5L9.1 82.3L9.3 80.6L6.0 75.3L17.1 68.5L14.0 63.5Z","New Jersey":"M26.9 68.6L29.2 65.6L29.7 63.7L30.9 62.4L32.6 61.0L36.4 60.2L38.9 58.8L38.9 56.7L44.5 52.6L46.3 52.1L47.5 50.6L48.5 50.8L50.2 49.6L48.8 47.4L46.8 46.1L46.1 44.5L44.0 42.8L43.3 40.7L40.9 40.1L40.5 38.7L40.7 35.7L39.7 34.6L38.0 34.8L37.1 34.3L36.9 31.7L37.6 30.8L36.8 30.1L37.7 27.0L38.8 27.2L41.1 23.6L38.7 19.9L43.3 15.8L42.9 15.0L44.6 13.9L45.7 12.4L47.1 8.6L49.3 6.4L50.9 6.0L72.8 19.0L73.1 19.6L71.1 25.4L69.9 27.5L69.5 29.5L68.2 31.2L64.5 32.3L64.1 34.9L63.2 35.4L62.9 37.0L62.9 38.3L64.8 39.2L66.4 38.6L68.8 40.0L70.2 40.3L70.6 38.9L71.0 41.7L70.7 45.1L69.3 50.7L67.5 63.8L63.5 71.3L62.4 72.8L61.5 73.1L61.8 74.1L60.8 75.8L58.7 78.3L55.7 80.0L52.5 83.4L48.2 91.7L46.2 93.6L44.3 94.0L43.2 93.6L43.8 90.8L45.3 87.8L45.6 85.7L43.5 84.5L41.8 84.4L41.2 83.6L39.4 83.7L38.7 84.8L37.8 84.1L37.6 82.6L35.8 81.5L35.5 80.5L34.5 80.9L33.0 78.8L32.3 79.0L30.5 77.2L29.5 75.5L27.6 74.7L28.2 70.4L27.0 69.4Z","Massachusetts":"M85.4 74.9L86.6 75.6L89.1 75.5L90.7 75.0L91.8 73.0L93.2 76.0L93.1 76.8L92.2 77.3L89.3 77.2L85.7 75.5ZM71.8 73.5L73.3 73.5L75.0 70.9L77.4 69.2L78.4 69.7L79.0 71.7L80.3 72.4L81.2 71.3L81.1 73.7L74.8 73.9L73.2 75.2ZM12.0 27.4L60.5 29.0L61.3 27.7L63.2 27.7L63.1 25.9L64.4 24.9L66.1 25.4L66.9 23.6L70.1 22.7L71.4 23.6L72.1 23.2L73.1 29.1L75.3 30.5L76.3 29.3L77.6 30.2L76.2 32.8L70.8 34.0L71.8 35.4L70.3 36.8L69.6 36.6L69.2 38.2L68.8 37.1L67.9 38.6L68.8 40.7L67.7 40.4L67.3 41.2L68.0 41.9L67.5 42.7L68.8 43.1L69.3 42.1L70.5 41.9L71.3 43.2L73.4 44.0L74.5 45.2L74.7 46.5L76.5 49.1L75.8 51.7L74.8 51.8L75.0 52.5L76.9 54.0L77.9 53.7L78.6 54.4L79.3 56.8L78.9 58.2L80.1 59.6L82.1 60.6L85.1 60.9L85.9 61.6L87.6 60.3L91.6 59.1L92.1 58.4L92.1 56.2L91.5 54.4L90.4 55.3L89.9 51.0L88.6 50.0L87.8 50.2L87.4 51.3L86.4 49.7L87.6 49.3L89.4 49.9L91.4 51.5L93.0 55.0L93.8 58.4L94.0 62.3L92.5 67.2L91.9 67.0L92.9 63.8L92.3 63.1L90.0 63.3L86.2 64.4L83.6 64.2L83.0 65.0L81.5 65.2L80.1 66.9L77.2 67.2L72.8 70.4L68.9 71.7L69.5 70.9L72.6 69.9L76.1 67.2L76.5 66.1L76.3 62.7L76.9 61.6L74.6 60.8L74.6 62.5L74.0 62.1L73.6 63.5L72.4 63.5L72.6 64.4L69.8 64.7L68.8 68.2L66.6 68.8L65.6 68.3L64.7 68.7L64.4 63.3L62.8 62.8L61.3 60.3L59.6 59.4L59.1 57.8L59.3 55.5L58.3 55.6L58.3 51.5L48.0 51.8L47.9 51.3L24.4 50.9L24.2 52.0L22.9 52.2L23.0 50.9L6.5 50.4L6.0 49.2Z","New York":"M6.0 57.4L10.6 54.1L12.8 53.1L13.9 51.1L16.1 49.6L15.3 47.0L14.3 46.6L14.4 45.4L13.7 45.2L14.0 44.2L13.7 42.4L20.2 40.7L24.5 40.7L27.9 41.2L30.8 42.8L32.4 42.1L37.3 42.2L39.0 41.7L43.2 38.4L44.6 38.6L45.6 37.6L45.3 34.2L44.5 33.6L45.0 33.0L45.5 32.8L45.6 33.3L46.5 32.7L45.6 31.6L44.7 31.8L44.9 31.4L44.3 30.7L43.7 30.7L44.4 28.2L45.1 28.1L46.1 27.6L46.1 26.9L48.9 25.6L50.5 23.4L55.6 18.5L60.9 15.8L62.0 16.2L77.5 15.9L77.1 18.5L77.6 19.2L76.9 21.5L78.0 24.5L77.5 25.5L77.8 27.0L76.9 28.3L76.4 30.5L77.4 34.6L76.5 37.4L76.9 37.7L77.1 36.9L77.9 36.9L78.5 37.9L78.0 49.3L78.3 50.2L75.6 60.2L75.1 72.2L75.9 73.4L73.2 75.1L73.9 76.9L72.8 78.0L72.7 79.0L72.2 79.0L72.6 79.8L73.3 78.6L73.7 78.8L75.9 77.5L76.7 77.9L76.8 77.3L78.7 78.1L79.6 77.7L79.7 77.2L85.3 76.9L89.3 74.3L89.8 74.3L88.7 75.0L89.5 76.0L90.6 75.8L91.2 76.8L92.8 75.6L94.0 75.6L88.0 78.7L80.7 81.7L75.1 83.0L72.6 82.9L70.8 83.6L70.9 83.1L70.0 83.1L69.6 81.4L71.2 76.7L62.4 71.2L61.9 70.1L60.2 70.0L59.2 69.4L58.2 67.5L58.5 67.3L58.4 65.2L57.8 65.0L58.2 64.6L57.8 63.9L56.1 63.5L55.8 62.2L55.0 61.5L6.0 61.5Z","California":"M13.5 6.1L44.6 6.1L44.6 34.0L64.0 51.3L84.3 71.1L84.3 72.3L85.5 73.8L86.1 76.1L87.7 77.1L88.0 78.0L85.7 79.6L85.0 81.1L85.1 84.5L83.6 85.9L84.0 87.2L83.7 88.8L84.1 89.4L85.1 89.4L85.5 90.5L85.1 91.9L65.9 94.0L65.6 92.7L65.0 92.7L64.4 88.5L63.1 86.6L58.7 82.9L58.1 82.6L57.5 83.1L56.4 82.8L56.5 81.9L55.4 80.0L53.5 80.4L51.0 79.5L50.0 77.9L47.9 76.6L45.6 76.6L43.6 76.0L41.1 76.2L40.8 75.5L40.0 75.2L39.9 70.0L38.3 69.2L37.9 66.9L37.2 66.8L36.0 65.2L35.4 65.0L33.5 61.8L30.8 59.1L30.0 56.5L31.2 55.5L31.4 54.3L30.9 53.2L30.3 52.7L29.1 52.9L26.9 50.7L26.9 49.2L26.0 47.7L26.0 45.3L26.8 45.0L27.2 47.0L29.5 48.3L28.6 46.3L27.4 45.2L27.4 44.1L26.7 43.6L27.9 42.8L27.6 42.3L26.9 41.9L26.2 42.2L26.5 43.3L26.1 43.9L26.6 44.3L26.1 44.2L26.3 44.8L25.9 44.9L23.3 43.0L22.4 43.2L22.7 40.9L22.0 40.4L21.5 39.1L20.0 38.0L17.0 34.4L17.3 33.4L16.4 30.6L16.8 28.8L16.2 26.2L14.3 23.7L12.4 22.2L12.0 20.6L14.2 15.1L13.9 14.1L14.6 11.3L13.9 8.5L13.2 8.1Z"};
 (function () {
 'use strict';
-const COL = ['#1f9d55', '#18a5b8', '#7b3fbf', '#8a5a2b', '#f08a24', '#d6247f', '#d9302c', '#f2c200'];
-const PCOL = ['#ff7a70', '#58b4ff', '#a6e86a', '#e9d8ff'];
-const CLS_NOTE = { poor: 'pays no rent tax, big lap bonus', middle: 'pays $10 rent tax', rich: 'pays $20 rent tax' };
+const COL = ['#2e8b1b', '#18909f', '#5b1a9e', '#8a5a14', '#f27d1a', '#b8189f', '#a50f15', '#ffcc00'];
+const TXT = ['#fff', '#fff', '#fff', '#fff', '#000', '#fff', '#fff', '#000'];       // band text colour per set
+const PCOL = ['#ff8a80', '#64b5ff', '#b2f26b', '#e9d8ff'];
+const CODE = { Oregon: 'OR', Washington: 'WA', Arkansas: 'AR', Oklahoma: 'OK', Texas: 'TX', Indiana: 'IN', Michigan: 'MI', Ohio: 'OH', Alabama: 'AL', 'North Carolina': 'NC', Georgia: 'GA', Maryland: 'MD', Virginia: 'VA', Pennsylvania: 'PA', Nevada: 'NV', Utah: 'UT', Colorado: 'CO', Connecticut: 'CT', 'New Jersey': 'NJ', Massachusetts: 'MA', 'New York': 'NY', California: 'CA' };
 const RT = E.makeRentTable();
 const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, middle: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
 const $ = (id) => document.getElementById(id);
@@ -820,27 +888,50 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot'];
 
+/* ---------- artwork: icons for the corners, decks and each brand ---------- */
+const ICON = {
+  karma: '<circle cx="50" cy="50" r="47" fill="currentColor"/><g fill="var(--tb,#000)"><path id="kb" d="M50 50C47 30 58 14 80 16C70 24 68 36 74 46C66 40 57 42 50 50Z"/><use href="#kb" transform="rotate(120 50 50)"/><use href="#kb" transform="rotate(240 50 50)"/></g>',
+  policy: '<g fill="currentColor"><path d="M32 12H80Q86 12 86 18V74Q86 86 74 86H30Q22 86 22 76V30Q22 20 32 20Z"/></g><g fill="var(--tb,#ffcc00)"><rect x="38" y="30" width="34" height="6" rx="3"/><rect x="38" y="44" width="34" height="6" rx="3"/><rect x="38" y="58" width="26" height="6" rx="3"/></g><circle cx="28" cy="20" r="10" fill="currentColor"/><circle cx="28" cy="20" r="4.5" fill="var(--tb,#ffcc00)"/>',
+  cheat: '<g transform="rotate(-18 50 50)"><path d="M4 52Q50 6 96 52Q50 94 4 52Z" fill="currentColor"/><circle cx="50" cy="52" r="20" fill="var(--tb,#ff7a00)"/><circle cx="57" cy="52" r="14" fill="currentColor"/></g>',
+  factory: '<g fill="currentColor"><path d="M8 86V50L30 64V50L52 64V50L74 64V86Z"/><rect x="58" y="12" width="9" height="40" rx="2"/><rect x="74" y="12" width="9" height="40" rx="2"/></g><g fill="var(--fb,#000)"><rect x="18" y="72" width="10" height="8"/><rect x="38" y="72" width="10" height="8"/><rect x="58" y="72" width="10" height="8"/></g>',
+  tax: '<rect x="22" y="10" width="56" height="80" rx="8" fill="currentColor"/><text x="38" y="62" font-size="44" font-weight="900" text-anchor="middle" fill="var(--fb,#e1000f)" font-family="Georgia,serif">$</text><g fill="var(--fb,#e1000f)"><rect x="52" y="30" width="18" height="6" rx="3"/><rect x="52" y="44" width="18" height="6" rx="3"/><rect x="52" y="58" width="18" height="6" rx="3"/></g>',
+  prison: '<circle cx="50" cy="50" r="44" fill="#000"/><g stroke="#ffcc00" stroke-width="9"><path d="M22 14L88 78"/><path d="M12 28L74 90"/><path d="M26 10L90 66"/></g><g fill="#000" stroke="#ffcc00" stroke-width="3.5" stroke-linejoin="round"><rect x="12" y="50" width="26" height="22" rx="9" transform="rotate(-38 25 61)"/><rect x="62" y="28" width="26" height="22" rx="9" transform="rotate(-38 75 39)"/></g>',
+  judge: '<g fill="#000"><circle cx="50" cy="14" r="6"/><rect x="47" y="14" width="6" height="62"/><rect x="28" y="76" width="44" height="8" rx="3"/><rect x="12" y="24" width="76" height="6" rx="3"/><path d="M18 28L6 60H30Z" opacity=".0"/><path d="M12 30L4 62M12 30L28 62M88 30L72 62M88 30L96 62" stroke="#000" stroke-width="3" fill="none"/><path d="M2 62H30A14 12 0 0 1 2 62Z"/><path d="M70 62H98A14 12 0 0 1 70 62Z"/></g>',
+  officer: '<g fill="#000"><circle cx="58" cy="22" r="8"/><path d="M48 15L72 15L72 19L48 19ZM50 15Q60 4 70 15Z"/><path d="M50 34L68 34L74 54L58 60L52 48Z"/><path d="M52 36L34 46L26 60L34 63L46 52L56 46Z"/><path d="M68 36L86 30L90 38L72 48Z"/><rect x="86" y="18" width="5" height="26" rx="2" transform="rotate(20 88 31)"/><path d="M58 56L74 72L70 90L80 92L88 70L68 52Z"/><path d="M56 58L38 70L18 66L16 74L40 82L62 64Z"/></g>',
+  start: '<g transform="rotate(-28 50 50)"><ellipse cx="50" cy="50" rx="46" ry="26" fill="#000"/><text x="50" y="45" font-size="19" text-anchor="middle" fill="#ffcc00" font-weight="900" font-family="Georgia,serif">double</text><text x="50" y="65" font-size="19" text-anchor="middle" fill="#ffcc00" font-weight="900" font-family="Georgia,serif">down</text></g>',
+};
+const GLYPH = [   // generic emblems, one per brand set (drawn here, not logos)
+  '<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z M16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  '<path d="M2 4h3l2.4 10h10L20 7H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="19" r="1.7" fill="currentColor"/><circle cx="16" cy="19" r="1.7" fill="currentColor"/>',
+  '<path d="M2 12L22 4L15 21L11 14Z" fill="currentColor"/>',
+  '<path d="M2 6h12v9H2ZM14 9h4l3 3v3h-7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2" fill="currentColor"/><circle cx="17" cy="17.5" r="2" fill="currentColor"/>',
+  '<path d="M4 9h11l1-3h3v7h-3l-1-1H4Z M10 13v8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>',
+  '<rect x="7" y="3" width="10" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8Q1 12 3 16M21 8Q23 12 21 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  '<path d="M10 2h4v4l2.2 3.2V20a1.5 1.5 0 0 1-1.5 1.5H9.300A1.500 1.500 0 0 1 7.800 20V9.200L10 6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 13h8" stroke="currentColor" stroke-width="1.6"/>',
+  '<path d="M4 11a8 6 0 0 1 16 0Z M3 14h18 M4 17h16a0 0 0 0 1 0 0v0a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+];
+const svg = (inner, extra) => `<svg viewBox="0 0 100 100" ${extra || ''}>${inner}</svg>`;
+
 let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'middle' }, { name: BOTNAMES[2], human: false, cls: 'rich' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
-let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false;
+let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false, inspect = null;
 
 try { const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ G })); } catch (e) {}
 
 /* ---------- setup ---------- */
 function renderSetup() {
   const rows = setup.rows.slice(0, setup.n);
-  $('root').innerHTML = `<div class="setup"><h1>Double Down</h1>
-  <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on Double Down to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
+  $('root').innerHTML = `<div class="setup"><h1>Double<br>Down</h1>
+  <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on the Double Down corner to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Players</h3>
       <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
-    ${rows.map((r, i) => `<div class="prow"><span class="tok" style="--pc:${PCOL[i]};width:26px;height:26px;font-size:13px;border-width:2px">${i + 1}</span>
+    ${rows.map((r, i) => `<div class="prow"><span class="tk" style="--pc:${PCOL[i]}">${i + 1}</span>
       <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
-      <span class="pill" style="justify-self:end">${i === 0 ? 'You' : 'Bot'}</span>
+      <span class="who">${i === 0 ? 'You' : 'Bot'}</span>
       <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="middle"${r.cls === 'middle' ? ' selected' : ''}>Middle</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
     <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
     <p class="hint">One human (you) against bots. Seat 1 moves first; each later seat starts with $60 more.</p>
     <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
-    <div class="err" id="serr"></div>
   </div></div>`;
   document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
   $('go').onclick = () => { readSetup(); start(setup.rows.slice(0, setup.n).map((r, i) => ({ ...r, human: i === 0 }))); };
@@ -849,7 +940,7 @@ function renderSetup() {
 function readSetup() { for (let i = 0; i < setup.n; i++) { const a = $('nm' + i), b = $('cl' + i); if (a) setup.rows[i].name = (a.value.trim() || 'P' + (i + 1)); if (b) setup.rows[i].cls = b.value; } }
 function start(rows) {
   G = { players: rows.map((r) => ({ ...r })), seed: Math.floor(Math.random() * 1e9), answers: [] };
-  viewer = Math.max(0, G.players.findIndex((p) => p.human)); ackPid = -1; prevLog = 0; err = '';
+  viewer = Math.max(0, G.players.findIndex((p) => p.human)); ackPid = -1; prevLog = 0; err = ''; inspect = null;
   run();
 }
 
@@ -862,66 +953,89 @@ function answer(id) {
 }
 function undo() { if (!G || !G.answers.length) return; G.answers.pop(); prevLog = 1e9; err = ''; run(); }
 const humanCount = () => G.players.filter((p) => p.human).length;
+const shortLaw = (l) => l.split(':')[0];
 
+function rentLine(i) {
+  const t = E.TILES[i];
+  if (t.t === 'prop') { const r = RT[i]; return `Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}`; }
+  if (t.t === 'fact') return `Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned`;
+  return '';
+}
 function tileCard(i) {
   const t = E.TILES[i];
-  if (t.t === 'prop') { const r = RT[i]; return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}</span></div>`; }
-  if (t.t === 'fact') return `<div class="tcard" style="--c:#5b5a52"><b>${esc(t.name)} (resource)</b><span>Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned</span></div>`;
+  if (t.t === 'prop') return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>${rentLine(i)}</span></div>`;
+  if (t.t === 'fact') return `<div class="tcard" style="--c:#555"><b>${esc(t.name)} (resource)</b><span>${rentLine(i)}</span></div>`;
   return '';
+}
+function stateSvg(name, fill, code) {
+  return `<svg class="st" viewBox="0 0 100 100"><path d="${STATES[name]}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>${code ? `<text x="50" y="58" text-anchor="middle" font-size="25" font-weight="900" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="var(--body)">${code}</text>` : ''}</svg>`;
 }
 
 function render() {
-  if (showRules) renderModal();
   const S = cur.S, pend = cur.pending, over = !pend;
-  if (pend && G.players[pend.pid].human) {
-    if (pend.pid !== viewer) viewer = pend.pid;
-  }
+  if (pend && G.players[pend.pid].human && pend.pid !== viewer) viewer = pend.pid;
   const multi = humanCount() > 1;
   const needCurtain = !!pend && multi && ackPid !== pend.pid;
   const vis = needCurtain ? -1 : viewer;                       // whose private information may be shown
-  const board = boardHTML(S, over ? -2 : vis);
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
       <button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button><button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
-    <div class="bw">${board}</div>
-    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${govHTML(S)}${playersHTML(S, vis)}${logHTML(S, vis, over)}</div></div>`;
-  $('undo').onclick = undo; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
+    <div class="bw">${statusHTML(S)}${boardHTML(S, over ? -2 : vis)}</div>
+    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${inspect !== null ? inspectHTML(S, vis, over) : ''}${govHTML(S)}${playersHTML(S, vis)}${logHTML(S, vis, over)}</div></div>`;
+  $('undo').onclick = () => { inspect = null; undo(); }; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
   const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
-  document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => answer(b.dataset.o));
+  document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; answer(b.dataset.o); });
+  document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; render(); });
+  const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; render(); };
   const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const pa = $('again'); if (pa) pa.onclick = () => { G = null; cur = null; renderSetup(); };
   prevLog = S.log.length;
 }
 
-function boardHTML(S, vis) {
-  const pos = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
-  let h = '<div class="board" id="board">';
-  const last = S.log.filter((l) => !l.priv).slice(-3);
-  const lastRoll = [...S.log].reverse().find((l) => /rolls \d+/.test(l.m));
-  for (let i = 0; i < 40; i++) {
-    const t = E.TILES[i], [r, c] = pos(i);
-    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
-    const own = S.owner[i] >= 0 ? `<span class="own" style="background:${PCOL[S.owner[i]]}" title="Owner: ${esc(S.players[S.owner[i]].name)}"></span>` : '';
-    const hq = (S.level[i] > 0 && (S.owner[i] === vis || vis === -2)) ? '<span class="hq">HQ</span>' : '';
-    let inner = '', cls = 'tile', title = '';
-    if (t.t === 'prop') { inner = `<div class="band" ${t.brand.length >= 10 ? 'style="font-size:.95cqw"' : ''}>${esc(t.brand)}</div><div class="st">${esc(t.state)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.brand} ${t.state}: price ${money(t.price)}, rent ${money(RT[i].base)}, set ${money(RT[i].base * 2)}, office ${money(RT[i].office)}`; }
-    else if (t.t === 'fact') { cls += ' fact'; inner = `<div class="band">RESOURCE</div><div class="st">${esc(t.name)}</div><div class="pr">${money(t.price)}</div>`; title = `${t.name}: rent $75/$150/$300/$600 for 1-4 owned`; }
-    else if (t.t === 'start') { cls += ' corner'; inner = 'DOUBLE DOWN<small>government seat · lap bonus</small>'; title = 'Land here to become the government, or to strike the current one.'; }
-    else if (t.t === 'prison') { cls += ' corner'; inner = 'PRISON<small>just visiting</small>'; }
-    else if (t.t === 'judge') { cls += ' corner'; inner = 'JUDGE<small>strike the government</small>'; title = 'Land here to strike the current government.'; }
-    else if (t.t === 'police') { cls += ' corner'; inner = 'POLICE<small>nothing happens</small>'; }
-    else if (t.t === 'karma') { cls += ' deck karma'; inner = 'KARMA'; }
-    else if (t.t === 'policy') { cls += ' deck policy'; inner = 'POLICY'; }
-    else if (t.t === 'cheat') { cls += ' deck cheat'; inner = 'CHEAT<small>free cheat card</small>'; }
-    else if (t.t === 'taxpct') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">10% of cash</small>'; }
-    else if (t.t === 'taxflat') { cls += ' deck tax'; inner = 'INCOME TAX<small style="color:#fff">$75</small>'; }
-    h += `<div class="${cls}" style="grid-area:${r}/${c};--c:${t.t === 'prop' ? COL[t.g] : '#444'}" ${title ? `title="${esc(title)}"` : ''}>${inner}${own}${hq}<div class="toks">${toks}</div></div>`;
-  }
+function statusHTML(S) {
   const gov = S.gov >= 0 ? S.players[S.gov] : null;
-  h += `<div class="center"><div class="logo">Double<br>Down</div>
-    <div class="round">Round ${Math.min(S.round, S.cfg.rounds)} of ${S.cfg.rounds}</div>
-    <div class="recent">${last.map((l) => `<div>${esc(l.m)}</div>`).join('')}</div>
-    <div class="govchip">${gov ? 'Government: ' + esc(gov.name) : 'Government seat vacant'}</div></div></div>`;
+  const lim = gov ? S.cfg.strikeLimit[gov.cls] : 0;
+  const last = [...S.log].reverse().find((l) => !l.priv);
+  const laws = S.policies.map((c) => `<span class="chip law" title="${esc(E.policyText(S, c))}">${esc(shortLaw(E.policyText(S, c)))}</span>`).join('');
+  return `<div class="status"><span class="chip">Round ${Math.min(S.round, S.cfg.rounds)} / ${S.cfg.rounds}</span>
+    <span class="chip gold">${gov ? 'Government: ' + esc(gov.name) + `<span class="pips">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span>` : 'Government seat vacant'}</span>
+    ${laws || '<span class="chip law">No policies in force</span>'}
+    <span class="last">${last ? esc(last.m) : '&nbsp;'}</span></div>`;
+}
+
+function boardHTML(S, vis) {
+  const place = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
+  const side = (i) => (i === 0 ? 'c0' : i < 10 ? 'top' : i === 10 ? 'c1' : i < 20 ? 'right' : i === 20 ? 'c2' : i < 30 ? 'bottom' : i === 30 ? 'c3' : 'left');
+  let h = '<div class="board" id="board">';
+  for (let i = 0; i < 40; i++) {
+    const t = E.TILES[i], [r, c] = place(i), sd = side(i);
+    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
+    const o = S.owner[i], oc = o >= 0 ? PCOL[o] : '';
+    const hq = (S.level[i] > 0 && (o === vis || vis === -2)) ? '<span class="hq">HQ</span>' : '';
+    const pill = (txt, cls) => `<span class="pill ${cls || ''} ${o >= 0 ? 'owned' : ''}" ${o >= 0 ? `style="--oc:${oc}"` : ''}>${txt}</span>`;
+    let fr = '', title = '';
+    if (t.t === 'prop') {
+      title = `${t.brand} ${t.state}. ${rentLine(i)}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
+      fr = `<div class="fr prop" style="--c:${COL[t.g]};--tc:${TXT[t.g]};--gc:${TXT[t.g]}"><div class="card"><div class="bd">${stateSvg(t.state, COL[t.g] === '#ffcc00' ? '#ffcc00' : COL[t.g], CODE[t.state])}<span class="badge">${svg(GLYPH[t.g].replace(/viewBox/, ''), '').replace('viewBox="0 0 100 100"', 'viewBox="0 0 24 24"')}</span>${hq}</div><div class="bn" style="font-size:${Math.min(1.12, 7.2 / (t.brand.length * 0.9)).toFixed(2)}em">${esc(t.brand)}</div></div>${pill(money(t.price))}</div>`;
+    } else if (t.t === 'fact') {
+      title = `${t.name} resource. ${rentLine(i)}`;
+      fr = `<div class="fr factt" style="--fb:#000"><div class="card"><div class="bd" style="color:#fff">${svg(ICON.factory)}</div><div class="bn plain">${esc(t.name.toUpperCase())} FACT.</div></div>${pill(money(t.price))}</div>`;
+    } else if (t.t === 'karma' || t.t === 'policy' || t.t === 'cheat') {
+      const bg = { karma: '#00ff7f', policy: '#ffcc00', cheat: '#ff7a00' }[t.t];
+      title = { karma: 'Karma deck: draw a card.', policy: 'Policy deck: draw a policy that takes effect at once.', cheat: 'Cheat deck: draw a free cheat card.' }[t.t];
+      fr = `<div class="fr deckt" style="--tb:${bg}"><div class="card"><div class="bd" style="color:#000">${svg(ICON[t.t])}</div><div class="bn plain" style="color:#000">${t.t.toUpperCase()} DECK</div></div></div>`;
+    } else if (t.t === 'taxpct' || t.t === 'taxflat') {
+      title = 'Income Tax: ' + (t.t === 'taxpct' ? '10% of your cash' : '$75') + ', paid to the bank.';
+      fr = `<div class="fr taxt" style="--fb:#e1000f"><div class="card"><div class="bd" style="color:#fff">${svg(ICON.tax)}</div><div class="bn plain">INCOME TAX</div></div><span class="pill red">${t.t === 'taxpct' ? '10%' : '$75'}</span></div>`;
+    } else {
+      const k = { start: 'start', prison: 'prison', judge: 'judge', gotoprison: 'officer' }[t.t];
+      title = { start: 'Double Down: take the government seat, or strike the government. Lap bonus when you pass.', prison: 'Prison: just visiting when you land here.', judge: 'Judge: strike the government.', gotoprison: 'Go to Prison.' }[t.t];
+      fr = `<div class="fr corner"><div class="card"><svg class="ic" viewBox="0 0 100 100">${ICON[k]}</svg></div></div>`;
+    }
+    h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks">${toks}</div></div>`;
+  }
+  h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy" style="--tb:#000">${svg(ICON.policy.replace(/--tb,#ffcc00/g, '--tb,#000'))}<b>Policy<br>Deck</b></div><div class="cent cheat" style="--tb:#000">${svg(ICON.cheat.replace(/--tb,#ff7a00/g, '--tb,#000'))}<b>Cheat<br>Deck</b></div>
+   <div class="oval"><span>double<br>down</span></div></div>`;
   return h;
 }
 
@@ -933,38 +1047,52 @@ function decideHTML(S, p) {
   if (p.type === 'respond') hint = 'You cannot see offices. Compare the claim with the rent table above: an office claim on a full set is the one you can doubt. A wrong challenge costs you $100, paid to the owner. Underpaying is a bluff the owner can challenge.';
   if (p.type === 'audit') hint = 'A wrong challenge costs you $100, paid to the other player.';
   if (p.type === 'turn') hint = 'Roll when you are ready. Offices are hidden from the other players until you are challenged.';
-  const opts = p.options;
-  const roll = opts.find((o) => o.id === 'roll');
-  const rest = opts.filter((o) => o !== roll);
+  if (p.type === 'policy') hint = 'The two cards you do not pick go back to the deck. At most two policies can be in force; if two already are, the new one replaces one of them.';
+  if (p.type === 'replace') hint = 'The card you just drew takes effect. Pick the policy it pushes out.';
+  const opts = p.options, roll = opts.find((o) => o.id === 'roll'), rest = opts.filter((o) => o !== roll);
   const btn = (o, k, main) => `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
   let k = 0;
-  return `<div class="card decide"><div class="row" style="justify-content:space-between"><span class="pill" style="border-color:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="color:var(--mute)">Cash ${money(pl.cash)}</span></div>
-    <div class="prompt" style="margin-top:8px">${esc(p.prompt)}</div>${ctx}
+  return `<div class="card decide"><div class="row" style="justify-content:space-between"><span style="font-weight:900;border:2px solid #111;border-radius:99px;padding:0 10px;background:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="font-weight:700">Cash ${money(pl.cash)}</span></div>
+    <div class="prompt">${esc(p.prompt)}</div>${ctx}
     <div class="opts">${rest.map((o) => btn(o, ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
     ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
 }
 function curtainHTML(p) {
-  return `<div class="card decide curtain"><h2>Pass the device</h2><p>${esc(cur.S.players[p.pid].name)} has a private decision. Everyone else look away.</p><button class="btn gold" id="curtainBtn">I am ${esc(cur.S.players[p.pid].name)}</button></div>`;
+  return `<div class="card decide curtain"><h2>Pass the device</h2><p>${esc(cur.S.players[p.pid].name)} has a private decision. Everyone else look away.</p><button class="btn" id="curtainBtn">I am ${esc(cur.S.players[p.pid].name)}</button></div>`;
+}
+function inspectHTML(S, vis, over) {
+  const i = inspect, t = E.TILES[i], o = S.owner[i];
+  const lab = t.name && t.t !== 'start' ? t.name : E.tileLabel(i);
+  let body = '';
+  if (t.t === 'prop') {
+    const r = RT[i];
+    body = `<div class="pic" style="--c:${COL[t.g]}">${stateSvg(t.state, COL[t.g], '')}</div><table>
+      <tr><td>Price</td><td class="r num">${money(t.price)}</td></tr><tr><td>Rent</td><td class="r num">${money(r.base)}</td></tr><tr><td>Rent with the full set</td><td class="r num">${money(r.base * 2)}</td></tr>
+      <tr><td>Office cost</td><td class="r num">${money(E.OFFICE_COST[t.g] * 3)}</td></tr><tr><td>Rent with an office</td><td class="r num">${money(r.office)}</td></tr></table>`;
+  } else if (t.t === 'fact') body = `<div class="pic" style="color:#fff">${svg(ICON.factory)}</div><p>Rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 resources owned. Price ${money(t.price)}.</p>`;
+  else body = `<p>${esc(t.t === 'taxpct' ? 'Pay 10% of your cash to the bank. Everyone pays, the poor included.' : t.t === 'taxflat' ? 'Pay $75 to the bank. Everyone pays, the poor included.' : { start: 'Land here with the seat vacant to become the government. Otherwise you may give the government a strike. Passing it pays your lap bonus.', judge: 'Land here to give the government a strike.', prison: 'Landing here is just a visit. You are sent here from the Go to Prison corner, by a Karma card, or by three doubles.', gotoprison: 'Landing here sends you to Prison.', karma: 'Draw a Karma card: money, movement or luck.', policy: 'Draw a policy. It takes effect at once. Two policies at most are in force; the drawer picks which one to replace.', cheat: 'Draw a Cheat card: one free cheat with no punishment.' }[t.t] || '')}</p>`;
+  const own = o >= 0 ? `Owned by ${esc(S.players[o].name)}${(S.level[i] > 0 && (o === vis || over)) ? ' (you have an office here)' : ''}` : (t.t === 'prop' || t.t === 'fact' ? 'Unowned' : '');
+  return `<div class="card insp"><h3><span>${esc(lab)}</span><button class="xbtn" id="xinsp" aria-label="Close">x</button></h3>${body}<div>${own}</div></div>`;
 }
 function endHTML(S) {
   const R = S.result, order = S.players.map((p, i) => ({ p, w: R.worth[i] })).sort((a, b) => b.w - a.w);
   const w = S.players[R.winner];
-  return `<div class="card decide end"><h3>Game over</h3><div class="prompt">${esc(w.name)} wins${R.earlyEnd ? ' as the last player standing' : ' on net worth after ' + R.rounds + ' rounds'}.</div>
+  return `<div class="card decide end"><h3 style="color:#111">Game over</h3><div class="prompt">${esc(w.name)} wins${R.earlyEnd ? ' as the last player standing' : ' on net worth after ' + R.rounds + ' rounds'}.</div>
    <table><tr><th>Player</th><th>Class</th><th class="r">Net worth</th></tr>${order.map((o) => `<tr><td>${esc(o.p.name)}</td><td>${o.p.cls}</td><td class="r num">${o.w < 0 ? 'bankrupt' : money(o.w)}</td></tr>`).join('')}</table>
    <div class="hint">Cheats caught: ${S.stats.caught}. Strikes given: ${S.stats.strikes}. Tax collected: ${money(S.stats.taxIncome)}. Offices are now revealed on the board.</div>
    <div class="opts"><button class="opt main" id="again"><span>Play again</span></button></div></div>`;
 }
 function govHTML(S) {
   const g = S.gov >= 0 ? S.players[S.gov] : null;
-  if (!g) return `<div class="card"><h3>Government</h3><div>Seat vacant. Land on Double Down to take it.</div>${S.policyLabel ? `<div class="hint">Caretaker policy in force: ${esc(S.policyLabel)}</div>` : ''}</div>`;
-  const lim = S.cfg.strikeLimit[g.cls];
-  return `<div class="card"><h3>Government</h3><div class="row" style="justify-content:space-between"><b>${esc(g.name)}</b><span class="pips" title="Strikes">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span></div>
-   <div class="hint" style="margin-top:4px">Policy: ${esc(S.policyLabel || 'none')}<br>Tax collected this game: <span class="num">${money(S.stats.taxIncome)}</span>. Landing on Double Down or the Judge can add a strike. ${lim} strikes remove ${esc(g.name)}.</div></div>`;
+  const laws = S.policies.length ? S.policies.map((c) => `<div class="law"><i></i><span>${esc(E.policyText(S, c))}</span></div>`).join('') : '<div class="hint" style="margin:0">No policies in force.</div>';
+  const head = g ? `<div class="row" style="justify-content:space-between"><b>${esc(g.name)}</b><span class="hint" style="margin:0">${S.strikes} of ${S.cfg.strikeLimit[g.cls]} strikes</span></div>
+    <div class="hint" style="margin:2px 0 8px">Tax collected this game: <span class="num">${money(S.stats.taxIncome)}</span>. Landing on Double Down or the Judge can add a strike.</div>` : '<div style="margin-bottom:8px">Seat vacant. Land on Double Down to take it.</div>';
+  return `<div class="card"><h3>Government and policies</h3>${head}<div class="hint" style="margin:0 0 2px">In force (at most two):</div>${laws}</div>`;
 }
 function playersHTML(S, vis) {
   return `<div class="card"><h3>Players</h3>${S.players.map((p) => {
     const props = S.owner.reduce((a, o) => a + (o === p.id ? 1 : 0), 0);
-    return `<div class="pl ${p.bankrupt ? 'out' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill gov">GOV</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
+    return `<div class="pl ${p.bankrupt ? 'out' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill2 ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill2 gov">GOV</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
       <span class="meta"><span>${props} propert${props === 1 ? 'y' : 'ies'}</span>${p.prison > 0 ? '<span>in prison</span>' : ''}<span>${p.human ? 'human' : 'bot'}</span>${p.passes.length ? `<span>${p.passes.length} cheat card${p.passes.length > 1 ? 's' : ''}</span>` : ''}</span></div>`;
   }).join('')}</div>`;
 }
@@ -980,9 +1108,10 @@ function renderModal() {
   const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
   <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
-  <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent.</li></ul>
-  <h3>Government</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw two policies and apply one. You cannot open offices while in office.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. When the seat empties a caretaker policy is drawn at random.</li></ul>
+  <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent. Click any tile to inspect it.</li><li>The Go to Prison corner and some Karma cards send you to the Prison corner. Landing there by dice is only a visit. In prison you pay $50 or roll doubles, and after three failed rolls you pay and move.</li></ul>
+  <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. An empty seat draws one random policy.</li></ul>
   <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
+  <h3>Bankruptcy</h3><p>If you cannot pay, you sell offices and properties to the bank at half price. If even that cannot cover a debt to another player, you are out: that player takes your cash and your properties.</p>
   <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
   <p class="hint">Each seat after the first starts with $60 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
   <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>

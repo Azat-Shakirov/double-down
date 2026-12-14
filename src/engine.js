@@ -721,4 +721,4 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };

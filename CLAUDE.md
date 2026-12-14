@@ -94,9 +94,12 @@ OPEN ITEMS:
 - Tax applies to rent only (no purchase tax). Poor pays $0 rent tax but pays the 10% and $75 income-tax tiles; middle $10; rich $20.
 - Poor lap bonus is $300. One office per property. Cheat Pass cards allow one specific cheat without punishment. False accusation: challenger pays the victim $100.
 - 40-tile board, 30 rounds (or bankruptcy, whichever first). Keep all prices and rents round (170/180, never 175).
-- Bankruptcy: a debt to a player that cannot be covered even by selling everything to the bank transfers cash and properties to that player (offices sold at half price first). The Policy deck holds only named laws that move money (no movement cards). The police corner (tile 30) is inert; prison comes only from the Karma card or three doubles.
+- Bankruptcy: a debt to a player that cannot be covered even by selling everything to the bank transfers cash and properties to that player (offices sold at half price first).
+- Policies: at most 2 in force (`S.policies`). A new government draws 3 policy cards and keeps 1; the other 2 stay in the deck. The Policy tile draws 1 card that takes effect at once; with 2 in force the drawer picks which to replace. Instant policies (Wealth Levy, Bailout) take no slot. The deck holds only named laws that move money (no movement cards).
+- Prison: tile 30 (Go to Prison, officer icon) sends the player to the Prison corner, tile 10 (handcuffs). Landing on tile 10 by one's own roll is only a visit. Prison also comes from the Karma card or three doubles. (The user wrote "tile 20" for the prison; tile 20 is the Judge corner, so tile 10 was used. One constant, `TILE_PRISON`, changes it.)
 - The demo is single-player for now (one human, bots for the rest); the engine still supports several humans.
-- Properties are US brands in US states: each colour set is one brand whose logo colour matches the tile colour, every state used once.
+- Properties are US brands in US states: each colour set is one brand, every state used once. Each property tile shows the state outline (`src/states.json`, made by `tools/gen-states.js` from us-atlas) and an original generic emblem, not real logos.
+- Demo design follows the user's board image: light grey board, black tiles, coloured name band on the outer edge, price pill on the inner edge, yellow corners, centre decks. Fonts are self-hosted in `demo/fonts/` (OFL).
 
 **Key constraints:** balance is judged by simulation, not by feel. Target: class win rates within about 3 points of equal; government lift (win-rate gain from holding the seat) under about 6.5. Any rule or number change must keep `npm test` green or update the tests deliberately and record why.
 

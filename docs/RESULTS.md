@@ -22,10 +22,15 @@
 ## Rule fixes after play-testing (2026-12-13)
 - Bankruptcy to a player now transfers cash and properties to the creditor (offices are sold at half price first). A debtor who can cover the debt by selling to the bank still does so and survives.
 - The Policy deck holds only named laws that move money; movement cards stay in the Karma deck.
-- The police corner (tile 30) no longer sends anyone to prison. Prison is reached by the Karma card or three doubles.
+- (Superseded) The police corner no longer sends anyone to prison; see "Policy rework and prison" below.
 - Poor/rich-only package retuned to start 650/1250, lap 300/170, seat bonus $70.
 
 ## Policy rework (2026-12-13)
 - At most two policies are in force at once. A new government draws three policy cards and keeps one (the other two return to the deck). The Policy tile draws one card that takes effect at once. With two in force, the drawer chooses which one to replace. Wealth Levy and Bailout are instant and take no slot. Policies stay in force when the government changes; an empty seat still draws one random caretaker policy.
 - Tile 30 sends the player to the Prison corner again (tile 10); landing on Prison itself is a visit.
 - Win rates after the rework: three-class 3p 33.8/34.3/31.9, 4p 23.9/25.9/25.1 (config unchanged: poor 650/1200/1250, lap 300/180/170, seat $60). Poor/rich-only: 2p 49.9/50.1, 3p 33.8/..., 4p 24.3/... with poor start 650. Government lift 3.5 to 3.9 pts.
+
+## Policy rework and prison (demo redesign)
+- Up to 2 policies in force; a new government draws 3 and keeps 1; the Policy tile draws 1 with immediate effect; replace choice goes to the drawer.
+- Tile 30 (Go to Prison) sends the player to the Prison corner (tile 10); landing on tile 10 by choice of dice is only a visit.
+- Demo redesigned to match the supplied board image; properties carry state outlines and generic brand emblems.
