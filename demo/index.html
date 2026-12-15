@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Double Down</title>
-<meta name="claude:search" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating. One human against 1 to 3 bots: buy brand-and-state properties with state-outline pictures, take the government seat on the Double Down corner, enact up to two policies, tax rent, and bluff about hidden offices. Light grey board with black tiles, coloured name bands and yellow corners.">
+<meta name="description" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23ffcc00%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-weight=%27900%27 text-anchor=%27middle%27 font-family=%27Georgia,serif%27%3Ed%3C/text%3E%3C/svg%3E">
 <style>
 /* Layout idea: the board is a light-grey table with black tiles, coloured name bands and yellow corners; the right column is one yellow decision card over black ledger cards. */
@@ -915,7 +915,6 @@ const svg = (inner, extra) => `<svg viewBox="0 0 100 100" ${extra || ''}>${inner
 let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'middle' }, { name: BOTNAMES[2], human: false, cls: 'rich' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
 let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false, inspect = null;
 
-try { const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ G })); } catch (e) {}
 
 /* ---------- setup ---------- */
 function renderSetup() {
@@ -1127,9 +1126,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderSetup();
-const hot = window.claude && window.claude.hot;
-const boot = (d) => { try { if (d && d.G) { G = d.G; run(); } } catch (e) { G = null; renderSetup(); } };
-if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 })();
 </script>
 </body>
