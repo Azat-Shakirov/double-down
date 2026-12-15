@@ -16,9 +16,8 @@ Rules engine and balance simulations for **Double Down**, a Monopoly-like board 
 ## Commands
 ```
 npm test                    # balance regression suite (N=20000 games per check; N=50000 npm test for tighter)
-npm run report              # three-class report incl. class fingerprints
-npm run report:two-class    # poor/rich-only report
-npm run tune                # re-tune three-class cash/lap/seat values
+npm run report              # poor/rich balance report incl. class fingerprints
+npm run tune                # re-tune cash/lap/seat values
 ```
 
 ## Adding a test

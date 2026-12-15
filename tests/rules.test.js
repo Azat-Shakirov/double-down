@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const E = require('../src/engine');
 const { setupGame, pay, land, KARMA, enact, govDraw, policyTile, policyPool, POL } = E._t;
 
-const fresh = () => { const S = setupGame({}, ['poor', 'rich', 'middle'], 1, { names: ['A', 'B', 'C'] }); S.log = []; return S; };
+const fresh = () => { const S = setupGame({}, ['poor', 'rich', 'poor'], 1, { names: ['A', 'B', 'C'] }); S.log = []; return S; };
 
 test('bankrupt to a player: creditor takes the cash and the properties; offices are sold at half price first', () => {
   const S = fresh(), [a, b] = S.players;
@@ -34,7 +34,7 @@ test('bankrupt to the bank: everything returns to the bank', () => {
   assert.ok(a.bankrupt); assert.strictEqual(S.owner[1], -1);
 });
 
-const withHuman = (answers) => { const S = setupGame({}, ['poor', 'rich', 'middle'], 3, { humans: [true, false, false], names: ['A', 'B', 'C'] }); S.log = []; S.answers = answers; S.ai = 0; return S; };
+const withHuman = (answers) => { const S = setupGame({}, ['poor', 'rich', 'poor'], 3, { humans: [true, false, false], names: ['A', 'B', 'C'] }); S.log = []; S.answers = answers; S.ai = 0; return S; };
 
 test('Policy tile draws a real policy that takes effect immediately; never more than two are in force', () => {
   const S = fresh(), p = S.players[0];

@@ -34,3 +34,8 @@
 - Up to 2 policies in force; a new government draws 3 and keeps 1; the Policy tile draws 1 with immediate effect; replace choice goes to the drawer.
 - Tile 30 (Go to Prison) sends the player to the Prison corner (tile 10); landing on tile 10 by choice of dice is only a visit.
 - Demo redesigned to match the supplied board image; properties carry state outlines and generic brand emblems.
+
+## Two classes only (poor and rich)
+- The middle class was removed: it played almost identically to rich (see Round 3). Rich now needs 3 strikes to lose the government seat (poor still 2).
+- Config: poor start 650, rich 1250; lap 300 / 170; seat bonus $70 per seat; rent tax poor $0, rich $20. No retune was needed.
+- Win rates (N=20000, seed 4200000): 2p 51.1/48.9 (poor/rich), 3p 34.0/32.6, 4p 24.6/25.4. Government lift 3.1 to 3.7 pts. Early end 4.7 to 6.4%.

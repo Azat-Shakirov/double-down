@@ -55,10 +55,10 @@ const TILE_JUDGE = 20, TILE_PRISON = 10;
 // ---------------------------------------------------------------- default config (everything tunable lives here)
 const DEFAULT_CFG = {
   rounds: 30,
-  start: { poor: 650, middle: 1200, rich: 1250 },
-  lap: { poor: 300, middle: 180, rich: 170 },
-  tax: { poor: 0, middle: 10, rich: 20 },               // per taxed transaction, paid to government
-  strikeLimit: { poor: 2, middle: 3, rich: 2 },
+  start: { poor: 650, rich: 1250 },
+  lap: { poor: 300, rich: 170 },
+  tax: { poor: 0, rich: 20 },               // per taxed transaction, paid to government
+  strikeLimit: { poor: 2, rich: 3 },
   rentScale: 3, officeMult: [1, 18], officeCostScale: 3, factRent: [25, 50, 100, 200], maxOffice: 1,
   prisonFine: 50,
   cheat: { inflate: 0.5, vigilance: 0.35, falseAlarm: 0.03, falseFine: 100, passMinAmt: 60, fineMult: 2, govFineMult: 4 },
@@ -68,21 +68,21 @@ const DEFAULT_CFG = {
   forcePolicy: null,             // null = gov draws 3 and keeps 1, the Policy tile draws 1; 'none' = no policies; or a policy id
   govEnabled: true,
   rentTable: null,              // {tileIndex:{base,office}} explicit rounded rents (see makeRentTable)
-  classPerks: {},               // e.g. {rich:{officeCost:0.7,bribe:100,fineMult:0.5}, middle:{buyout:1.5,priceMult:.9}}
+  classPerks: {},               // e.g. {rich:{officeCost:0.7,bribe:100,fineMult:0.5}}
   excludePolicies: ['taxHike'],          // policy ids removed from the deck
   levyAmt: 75,                 // Wealth Levy one-shot amount
   poorExemptTiles: false,        // poor also skips the two Income Tax tiles
   judgeClaims: false,           // vacant seat can also be claimed by landing on Judge
   passClaims: false,            // vacant seat can be claimed by passing Start
   purchaseTaxMult: 0,           // tax on bank purchases/office builds as a fraction of the normal rate (1 = user's choice, 0 = rent only)
-  seatBonus: 60,                 // extra starting cash per seat index (0 = first player)
+  seatBonus: 70,                 // extra starting cash per seat index (0 = first player)
   startGov: false,              // seat is filled at game start by a random player
 };
 
 // ---------------------------------------------------------------- mods set by policies
 const newMods = () => ({
   rentG: new Array(8).fill(1), factRent: 1, taxMult: 1, priceMult: 1, officeCostMult: 1, incomeTaxMult: 1,
-  prisonMult: 1, catchMult: 1, fineMult: 1, lapAdd: { poor: 0, middle: 0, rich: 0 }, lapMult: 1,
+  prisonMult: 1, catchMult: 1, fineMult: 1, lapAdd: { poor: 0, rich: 0 }, lapMult: 1,
 });
 
 // ---------------------------------------------------------------- helpers
@@ -662,7 +662,7 @@ function turn(S, p) {
 // ---------------------------------------------------------------- game
 function newStats() {
   return { bankrupt: [], strikes: 0, govTerms: 0, govEnds: 0, taxIncome: 0, trades: 0, offices: 0, leviesPaid: 0,
-    bribes: 0, passDrawn: 0, passUsed: 0, passNet: { poor: 0, middle: 0, rich: 0 }, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, middle: 0, rich: 0 }, lapPaid: { poor: 0, middle: 0, rich: 0 } };
+    bribes: 0, passDrawn: 0, passUsed: 0, passNet: { poor: 0, rich: 0 }, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, rich: 0 }, lapPaid: { poor: 0, rich: 0 } };
 }
 function setupGame(cfgIn, classes, seed, meta) {
   meta = meta || {};

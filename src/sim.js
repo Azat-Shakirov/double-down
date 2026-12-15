@@ -1,28 +1,26 @@
 'use strict';
 const { playGame, DEFAULT_CFG, POLICY_IDS, rng } = require('./engine');
-const CLS = ['poor', 'middle', 'rich'];
+const CLS = ['poor', 'rich'];
 
 function shuffle(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// mode: '3' = one of each class; '4' = one of each + 1 random; '4r' = 4 random classes
+// mode: '2' = one poor, one rich; '3' = poor, rich + one random; '4' = poor, rich + two random
 function lineup(mode, R) {
-  if (mode === '3') return shuffle(['poor', 'middle', 'rich'], R);
-  if (mode === '4') return shuffle(['poor', 'middle', 'rich', CLS[Math.floor(R() * 3)]], R);
-  if (mode === '4r') return Array.from({ length: 4 }, () => CLS[Math.floor(R() * 3)]);
-  if (mode === '2pr') return shuffle(['poor', 'rich'], R);
-  if (mode === '3b') return shuffle(['poor', 'rich', ['poor', 'rich'][Math.floor(R() * 2)]], R);
-  if (mode === '4b') return shuffle(['poor', 'rich', ['poor', 'rich'][Math.floor(R() * 2)], ['poor', 'rich'][Math.floor(R() * 2)]], R);
+  const rnd = () => CLS[Math.floor(R() * 2)];
+  if (mode === '2') return shuffle(['poor', 'rich'], R);
+  if (mode === '3') return shuffle(['poor', 'rich', rnd()], R);
+  if (mode === '4') return shuffle(['poor', 'rich', rnd(), rnd()], R);
   throw new Error('bad mode');
 }
 
 function runBatch(cfg, mode, N, seedBase = 1000) {
   const R = rng(seedBase * 7 + 13);
-  const A = { N, wins: { poor: 0, middle: 0, rich: 0 }, seen: { poor: 0, middle: 0, rich: 0 }, seatWins: [], early: 0, rounds: 0,
-    govEndWins: 0, govEndN: 0, govRoundsShare: { poor: 0, middle: 0, rich: 0 }, govRoundsTot: 0, noGovRounds: 0, totalRounds: 0,
-    nwShare10: { poor: 0, middle: 0, rich: 0 }, nwSum10: 0, tax: 0, terms: 0, strikes: 0, bankrupt: { poor: 0, middle: 0, rich: 0 },
-    trades: 0, offices: 0, sets: 0, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, middle: 0, rich: 0 },
-    govWinWhenEverGov: 0, everGovN: 0, everGovExpected: 0, finalWorthShare: { poor: 0, middle: 0, rich: 0 }, avgGovTermRounds: 0, govTermsEnded: 0,
-    lapPaid: { poor: 0, middle: 0, rich: 0 }, leviesPaid: 0, passUsed: 0, passDrawn: 0, passNet: { poor: 0, middle: 0, rich: 0 }, fp: { poor: {}, middle: {}, rich: {} }, bribes: 0 };
+  const A = { N, wins: { poor: 0, rich: 0 }, seen: { poor: 0, rich: 0 }, seatWins: [], early: 0, rounds: 0,
+    govEndWins: 0, govEndN: 0, govRoundsShare: { poor: 0, rich: 0 }, govRoundsTot: 0, noGovRounds: 0, totalRounds: 0,
+    nwShare10: { poor: 0, rich: 0 }, nwSum10: 0, tax: 0, terms: 0, strikes: 0, bankrupt: { poor: 0, rich: 0 },
+    trades: 0, offices: 0, sets: 0, cheatTries: 0, caught: 0, govCheatTries: 0, govCaught: 0, cheatNet: { poor: 0, rich: 0 },
+    govWinWhenEverGov: 0, everGovN: 0, everGovExpected: 0, finalWorthShare: { poor: 0, rich: 0 }, avgGovTermRounds: 0, govTermsEnded: 0,
+    lapPaid: { poor: 0, rich: 0 }, leviesPaid: 0, passUsed: 0, passDrawn: 0, passNet: { poor: 0, rich: 0 }, fp: { poor: {}, rich: {} }, bribes: 0 };
   for (let g = 0; g < N; g++) {
     const classes = lineup(mode, R);
     const r = playGame(cfg, classes, seedBase + g);
@@ -87,7 +85,7 @@ module.exports = { runBatch, summarize, wilson, lineup, CLS, pct };
 
 if (require.main === module) {
   const N = +process.argv[2] || 20000;
-  for (const mode of ['3', '4']) {
+  for (const mode of ['2', '3', '4']) {
     const A = runBatch({}, mode, N);
     const s = summarize(A, 'baseline mode ' + mode);
     console.log(JSON.stringify(s, null, 1));

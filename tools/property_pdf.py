@@ -18,15 +18,15 @@ st = [('BACKGROUND', (0, 0), (-1, 0), colors.black), ('TEXTCOLOR', (0, 0), (-1, 
 for i, r in enumerate(rows, 1):
     st += [('TEXTCOLOR', (1, i), (1, i), colors.HexColor(COL[r[1]])), ('FONTNAME', (1, i), (1, i), 'Helvetica-Bold')]
 t.setStyle(TableStyle(st))
-cls = [['', 'Poor', 'Middle', 'Rich'], ['Start cash', '$650', '$1,200', '$1,250'], ['Lap bonus', '$300', '$180', '$170'],
-       ['Tax per rent paid', '$0', '$10', '$20'], ['Strikes to lose government', '2', '3', '2']]
-t2 = Table(cls, colWidths=[170, 90, 90, 90])
+cls = [['', 'Poor', 'Rich'], ['Start cash', '$650', '$1,250'], ['Lap bonus', '$300', '$170'],
+       ['Tax per rent paid', '$0', '$20'], ['Strikes to lose government', '2', '3']]
+t2 = Table(cls, colWidths=[170, 90, 90])
 t2.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.black), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white), ('GRID', (0, 0), (-1, -1), 0.25, colors.grey), ('FONTSIZE', (0, 0), (-1, -1), 9)]))
 els = [Paragraph('Double Down: property cards', ss['Title']),
        Paragraph('Each colour set is one brand in one US region, and the brand logo colour matches the tile colour: Starbucks (green), Walmart (teal), FedEx (purple), UPS (brown), Home Depot (orange), T-Mobile (magenta), Coca-Cola (red), McDonald\'s (yellow). Every state appears once. '
                  'Rent doubles when one player owns the full set with no office. An office needs the full set; one office per property. Fact tiles ($200 each): rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. '
                  'Income Tax: 10% of cash (top row) and $75 (left column). Selling an office returns half its cost; selling a property to the bank returns half its price.', ss['BodyText']),
-       Spacer(1, 8), t, Spacer(1, 12), Paragraph('Classes (three-class candidate, rent-only tax, 30 rounds)', ss['Heading2']), t2]
+       Spacer(1, 8), t, Spacer(1, 12), Paragraph('Classes (rent-only tax, 30 rounds)', ss['Heading2']), t2]
 os.makedirs(os.path.join(root, 'docs'), exist_ok=True)
 SimpleDocTemplate(os.path.join(root, 'docs/property_table.pdf'), pagesize=letter, leftMargin=40, rightMargin=40, topMargin=36, bottomMargin=36).build(els)
 print('wrote docs/property_table.pdf')

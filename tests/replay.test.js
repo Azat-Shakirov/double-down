@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../src/engine');
 
-const CLASSES = ['poor', 'middle', 'rich'];
-const CFG = { cheatByClass: { poor: { rate: 0.3, govRate: 0.3 }, middle: { rate: 0.3, govRate: 0.3 }, rich: { rate: 0.3, govRate: 0.3 } } };
+const CLASSES = ['poor', 'rich', 'poor'];
+const CFG = { cheatByClass: { poor: { rate: 0.3, govRate: 0.3 }, rich: { rate: 0.3, govRate: 0.3 } } };
 const META = { humans: [true, true, false], names: ['Ann', 'Ben', 'Bot'] };
 
 // A scripted human: always picks a policy-ish rule per request type (deterministic, no RNG).
