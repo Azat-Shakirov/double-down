@@ -7,20 +7,21 @@
 <meta name="description" content="Playable demo of Double Down, a Monopoly-style board game about business, government and cheating.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23ffcc00%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-weight=%27900%27 text-anchor=%27middle%27 font-family=%27Georgia,serif%27%3Ed%3C/text%3E%3C/svg%3E">
 <style>
-/* Layout idea: the board is a light-grey table with black tiles, coloured name bands and yellow corners; the right column is one yellow decision card over black ledger cards. */
+/* Calm dark theme: tinted greys for depth, desaturated colours, and ONE bright accent (gold) reserved for "look here":
+   the decision card, the player whose turn it is, the government seat and the Start corner. */
 @font-face { font-family: 'Fraunces DD'; src: url('fonts/fraunces-soft.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'DM Sans DD'; src: url('fonts/dm-sans.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
 :root {
-  --paper: #232321; --ink: #111; --card: #111; --cardtext: #f4f1e6; --line: #34332e; --mute: #a29f92; --gold: #ffcc00;
-  --good: #7bd88f; --bad: #ff6b5e; --warn: #ff7a00;
-  --display: 'Fraunces DD', 'Fraunces', 'Cooper Black', 'Georgia', serif; --body: 'DM Sans DD', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bg: #15161a; --board: #1d1f24; --tile: #2a2c32; --tile2: #353841; --line: #3a3d45; --text: #e7e5dd; --mute: #9c9b94;
+  --gold: #e0b84c; --goldink: #1b1608; --warn: #d98a52; --good: #7fb88f; --bad: #d4766d;
+  --display: 'Fraunces DD', 'Fraunces', 'Georgia', serif; --body: 'DM Sans DD', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--paper); color: #f4f1e6; font-family: var(--body); font-size: 15px; line-height: 1.4; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.4; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-h1, h2, h3 { margin: 0; font-weight: 900; font-family: var(--display); font-variation-settings: 'SOFT' 100; }
+h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-variation-settings: 'SOFT' 100; }
 .num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -30,120 +31,125 @@ h1, h2, h3 { margin: 0; font-weight: 900; font-family: var(--display); font-vari
 .app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; align-items: start; }
 @media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
 .topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.topbar .brand { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 30px; letter-spacing: -.5px; color: #fff; text-shadow: 2px 2px 0 #000, 3px 3px 0 var(--gold); }
+.topbar .brand { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 28px; letter-spacing: -.3px; }
 .topbar .sp { flex: 1; }
-.btn { background: #ececec; color: #111; border: 2px solid #ececec; border-radius: 99px; padding: 6px 14px; font-weight: 700; }
-.btn:hover { background: var(--gold); color: var(--ink); }
-.btn.gold { background: var(--gold); color: var(--ink); }
-.btn.gold:hover { background: #fff; }
-.btn[disabled] { opacity: .4; cursor: default; background: #3a3a37; color: #aaa; border-color: #3a3a37; }
+.btn { background: var(--tile2); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 6px 15px; font-weight: 600; }
+.btn:hover { background: #41444e; }
+.btn.gold { background: var(--gold); color: var(--goldink); border-color: var(--gold); font-weight: 700; }
+.btn.gold:hover { background: #ecc968; }
+.btn[disabled] { opacity: .4; cursor: default; background: var(--tile); }
 .status { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 auto 10px; max-width: 880px; font-size: 13.5px; }
-.status .chip { background: #ececec; color: #111; border-radius: 99px; padding: 3px 12px; font-weight: 700; white-space: nowrap; }
-.status .chip.gold { background: var(--gold); color: var(--ink); }
-.status .chip.law { background: transparent; color: #fff; border: 2px solid #ececec; padding: 1px 10px; }
-.status .last { flex-basis: 100%; color: #c9c6b8; min-height: 1.3em; }
-.pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; } .pips i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid currentColor; } .pips i.on { background: currentColor; }
+.status .chip { background: var(--tile); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-weight: 600; white-space: nowrap; }
+.status .chip.gold { border-color: var(--gold); color: var(--gold); }
+.status .chip.turn { background: var(--gold); border-color: var(--gold); color: var(--goldink); font-weight: 700; }
+.status .chip.law { color: var(--mute); }
+.status .last { flex-basis: 100%; color: var(--mute); min-height: 1.3em; }
+.pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; } .pips i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; } .pips i.on { background: currentColor; }
 </style>
 <div id="root"></div>
 
 <style>
 /* ---- board: 1em = 1% of the board width; every size below is in em so the whole board scales as one picture ---- */
 .bw { container-type: inline-size; width: 100%; max-width: 880px; margin: 0 auto; }
-.board { font-size: 1cqw; position: relative; aspect-ratio: 1; width: 100%; background: #ececec; border-radius: 1em; padding: 2.7em; display: grid;
-  grid-template-columns: 1.38fr repeat(9, 1fr) 1.38fr; grid-template-rows: 1.38fr repeat(9, 1fr) 1.38fr; gap: .65em; box-shadow: 0 .2em 1.2em rgba(0,0,0,.18); user-select: none; }
+.board { font-size: 1cqw; position: relative; aspect-ratio: 1; width: 100%; background: var(--board); border-radius: 1em; padding: 2.7em; display: grid; border: 1px solid var(--line);
+  grid-template-columns: 1.38fr repeat(9, 1fr) 1.38fr; grid-template-rows: 1.38fr repeat(9, 1fr) 1.38fr; gap: .65em; user-select: none; }
 .tile { position: relative; container-type: size; cursor: pointer; min-width: 0; min-height: 0; }
-.tile:hover .card, .tile.sel .card { outline: .35em solid var(--ink); outline-offset: -.1em; }
+.tile:hover .fr > .card, .tile.sel .fr > .card { outline: .3em solid var(--text); outline-offset: -.1em; }
+.tile.here .fr > .card { outline: .35em solid var(--gold); outline-offset: -.1em; }
 .fr { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; transform: translate(-50%, -50%); }
 .s-top .fr { transform: translate(-50%, -50%) rotate(180deg); }
 .s-left .fr { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(90deg); }
 .s-right .fr { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
 .s-c0 .fr { transform: translate(-50%, -50%) rotate(180deg); }
-.fr > .card { padding: 0; border: 0; position: absolute; inset: 0; background: #000; border-radius: 1.3em; overflow: hidden; display: flex; flex-direction: column; color: #fff; }
+.fr > .card { padding: 0; border: 0; position: absolute; inset: 0; background: var(--tile); border-radius: 1.3em; overflow: hidden; display: flex; flex-direction: column; color: var(--text); }
 .bd { flex: 1; position: relative; min-height: 0; display: grid; place-items: center; }
-.bd > svg.st { position: absolute; inset: .7em .7em .2em; width: calc(100% - 1.4em); height: calc(100% - .9em); overflow: visible; }
-.bd .badge { position: absolute; left: .55em; top: .55em; width: 2.7em; height: 2.7em; border-radius: 50%; background: var(--c); color: var(--gc, #fff); display: grid; place-items: center; z-index: 2; }
-.bd .badge svg { width: 68%; height: 68%; }
-.bd .hq { position: absolute; right: .5em; top: .45em; background: var(--gold); color: #000; font-weight: 900; font-size: 1em; border-radius: .5em; padding: 0 .45em; z-index: 3; }
-.bn { height: 2.3em; display: grid; place-items: center; background: var(--c); color: var(--tc, #fff); font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 1.12em; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; line-height: 1; padding-bottom: .1em; }
-.bn.plain { background: transparent; height: auto; padding: 0 .4em .9em; font-size: 1.2em; text-align: center; white-space: normal; line-height: 1.02; color: var(--tc, #fff); }
-.pill { position: absolute; top: -1.2em; left: 50%; transform: translateX(-50%); z-index: 4; background: #000; color: #fff; border: .3em solid #fff; border-radius: 99em; height: 2.4em; padding: 0 .85em; display: flex; align-items: center; font-weight: 800; font-size: 1.15em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pill.owned { color: #000; background: var(--oc); }
-.pill.red { background: #e1000f; }
-.fr.corner > .card { background: var(--gold); }
-.fr.corner svg.ic { position: absolute; inset: 8%; width: 84%; height: 84%; }
-.fr.deckt > .card { background: var(--tb); color: #000; }
-.fr.deckt .bd svg { width: 62%; height: 62%; }
-.fr.taxt > .card { background: #e1000f; color: #fff; }
-.fr.factt > .card { background: #000; color: #fff; }
-.fr.factt .bd svg, .fr.taxt .bd svg { width: 66%; height: 66%; }
+.bd > svg.st { position: absolute; inset: .7em .7em .2em; width: calc(100% - 1.4em); height: calc(100% - .9em); overflow: visible; opacity: .92; }
+.bd .badge { position: absolute; left: .55em; top: .55em; width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--tile); border: .2em solid var(--c); color: var(--c); display: grid; place-items: center; z-index: 2; }
+.bd .badge svg { width: 62%; height: 62%; }
+.bd .hq { position: absolute; right: .5em; top: .45em; background: var(--gold); color: var(--goldink); font-weight: 800; font-size: 1em; border-radius: .5em; padding: 0 .45em; z-index: 3; }
+.bn { height: 2.3em; display: grid; place-items: center; background: var(--c); color: var(--tc, #14151a); font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 1.12em; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; line-height: 1; padding-bottom: .1em; }
+.bn.plain { background: transparent; height: auto; padding: 0 .4em .9em; font-size: 1.15em; text-align: center; white-space: normal; line-height: 1.02; color: var(--ic, var(--text)); }
+.pill { position: absolute; top: -1.2em; left: 50%; transform: translateX(-50%); z-index: 4; background: var(--bg); color: var(--text); border: .22em solid var(--line); border-radius: 99em; height: 2.4em; padding: 0 .85em; display: flex; align-items: center; font-weight: 700; font-size: 1.12em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.owned { color: #14151a; background: var(--oc); border-color: var(--oc); }
+.pill.red { color: var(--ic); border-color: var(--ic); }
+.fr.corner .bd, .fr.deckt .bd, .fr.taxt .bd, .fr.factt .bd { color: var(--ic, var(--text)); }
+.fr.corner svg.ic { position: absolute; inset: 8%; width: 84%; height: 84%; color: var(--ic, #bdbbb1); }
+.fr.deckt .bd svg, .fr.taxt .bd svg, .fr.factt .bd svg { width: 58%; height: 58%; }
 .toks { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .3em; flex-wrap: wrap; align-content: center; pointer-events: none; z-index: 6; padding: 1.5em .3em .3em; }
-.tok { width: 3.1em; height: 3.1em; border-radius: 50%; background: var(--pc); border: .3em solid #000; outline: .2em solid #fff; color: #000; font-weight: 900; font-size: 1.35em; display: grid; place-items: center; box-shadow: 0 .3em .8em rgba(0,0,0,.55); }
-.cent { position: absolute; background: #000; border-radius: 2.2em; display: flex; align-items: center; justify-content: center; gap: 1.4em; padding: 0 2em; }
+.tok { width: 3.1em; height: 3.1em; border-radius: 50%; background: var(--pc); border: .3em solid var(--bg); outline: .18em solid var(--text); color: #14151a; font-weight: 800; font-size: 1.35em; display: grid; place-items: center; box-shadow: 0 .3em .8em rgba(0,0,0,.5); }
+.tok.act { outline-color: var(--gold); outline-width: .3em; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 .6em rgba(224,184,76,.28); } }
+.cent { position: absolute; background: var(--tile); border-radius: 2.2em; display: flex; align-items: center; justify-content: center; gap: 1.4em; padding: 0 2em; color: var(--ic); }
 .cent svg { width: 8.4em; height: 8.4em; flex: none; }
-.cent b { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 3.1em; line-height: .9; text-transform: uppercase; letter-spacing: .01em; }
-.cent.karma { --tb: #000; left: 21.3%; top: 20.4%; width: 25.6%; height: 12.6%; color: #00ff7f; }
-.cent.policy { left: 53.2%; top: 20.4%; width: 25.4%; height: 12.6%; color: var(--gold); }
-.cent.cheat { left: 37.3%; top: 67%; width: 25.5%; height: 12.5%; color: #ff7a00; }
-.oval { position: absolute; left: 24.5%; top: 36%; width: 51%; height: 28%; border-radius: 50%; background: var(--gold); border: .75em solid #fff; box-shadow: 1.3em 1.3em 0 #000; transform: rotate(14deg); display: grid; place-items: center; }
-.oval span { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 900; font-size: 11.4em; line-height: .8; color: #000; text-align: center; letter-spacing: -.02em; transform: rotate(-14deg) translateY(-.04em); }
+.cent b { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 3.1em; line-height: .9; text-transform: uppercase; letter-spacing: .01em; }
+.cent.karma { left: 21.3%; top: 20.4%; width: 25.6%; height: 12.6%; --ic: #78b394; --tb: var(--tile); }
+.cent.policy { left: 53.2%; top: 20.4%; width: 25.4%; height: 12.6%; --ic: #8ca6c2; --tb: var(--tile); }
+.cent.cheat { left: 37.3%; top: 67%; width: 25.5%; height: 12.5%; --ic: #cd8f69; --tb: var(--tile); }
+.oval { position: absolute; left: 24.5%; top: 36%; width: 51%; height: 28%; border-radius: 50%; border: .5em solid #4a4d57; background: #22242a; transform: rotate(14deg); display: grid; place-items: center; }
+.oval span { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 11.4em; line-height: .8; color: #6a6d78; text-align: center; letter-spacing: -.02em; transform: rotate(-14deg) translateY(-.04em); }
 </style>
 <style>
 /* ---- right column ---- */
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.card { background: var(--card); color: var(--cardtext); border-radius: 16px; padding: 14px 16px; border: 1px solid #3d3c37; }
-.card h3 { font-size: 18px; margin-bottom: 8px; color: var(--gold); }
-.decide { background: var(--gold); color: #111; border-color: var(--gold); }
-.decide .prompt { font-weight: 800; font-size: 17px; margin: 8px 0; line-height: 1.25; }
+.card { background: var(--board); color: var(--text); border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
+.card h3 { font-size: 17px; margin-bottom: 8px; color: var(--text); }
+.decide { background: var(--gold); color: var(--goldink); border-color: var(--gold); }
+.decide h3 { color: var(--goldink); }
+.decide .prompt { font-weight: 700; font-size: 17px; margin: 8px 0; line-height: 1.25; }
 .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.opt { text-align: left; background: #fff; color: #111; border: 2px solid #111; border-radius: 12px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; font-weight: 600; }
-.opt:hover { background: #111; color: var(--gold); }
+.opt { text-align: left; background: #f4efe0; color: var(--goldink); border: 2px solid transparent; border-radius: 12px; padding: 9px 11px; display: flex; gap: 10px; align-items: baseline; font-weight: 600; }
+.opt:hover { background: var(--goldink); color: var(--gold); }
 .opt kbd { font-family: var(--body); font-size: 11px; font-weight: 700; border: 1.5px solid currentColor; border-radius: 5px; padding: 0 5px; opacity: .6; }
-.opt.main { background: #111; color: var(--gold); }
-.opt.main:hover { background: #fff; color: #111; }
-.opt.risky { border-style: dashed; border-color: var(--warn); }
-.opt.risky kbd { color: var(--warn); }
-.tcard { border-left: 8px solid var(--c); background: rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.opt.main { background: var(--goldink); color: var(--gold); }
+.opt.main:hover { background: #fff; color: var(--goldink); }
+.opt.risky { border-color: #b3541c; border-style: dashed; }
+.opt.risky kbd { color: #b3541c; }
+.tcard { border-left: 8px solid var(--c); background: rgba(0,0,0,.1); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
 .tcard span { opacity: .75; }
 .hint { font-size: 12.5px; opacity: .75; margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 8px; }
 .pl { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .pl:first-of-type { border-top: 0; }
-.pl .dot { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); color: #000; font-weight: 900; display: grid; place-items: center; border: 2px solid #000; outline: 2px solid #fff; }
+.pl .dot { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); color: #14151a; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--bg); outline: 2px solid var(--text); }
+.pl.turn .dot { outline-color: var(--gold); }
 .pl .nm { font-weight: 700; } .pl .meta { grid-column: 2 / 4; font-size: 12.5px; color: var(--mute); display: flex; gap: 6px; flex-wrap: wrap; }
 .pl.out { opacity: .45; }
-.pill2 { font-size: 11.5px; border: 1px solid var(--mute); border-radius: 99px; padding: 0 7px; color: var(--cardtext); }
-.pill2.gov { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 800; }
-.pill2.poor { border-color: #6cc3ff; } .pill2.middle { border-color: #b7a6ff; } .pill2.rich { border-color: #ffd27a; }
-.law { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13.5px; } .law i { width: 8px; height: 8px; background: var(--gold); border-radius: 2px; flex: none; transform: translateY(-1px); }
+.pill2 { font-size: 11.5px; border: 1px solid var(--mute); border-radius: 99px; padding: 0 7px; color: var(--text); }
+.pill2.gov { color: var(--gold); border-color: var(--gold); font-weight: 700; }
+.pill2.turn { background: var(--gold); color: var(--goldink); border-color: var(--gold); font-weight: 700; }
+.law { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13.5px; } .law i { width: 8px; height: 8px; background: var(--mute); border-radius: 2px; flex: none; transform: translateY(-1px); }
 .log { max-height: 300px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .log div { display: flex; gap: 8px; } .log b { color: var(--mute); font-weight: 500; min-width: 28px; font-size: 11.5px; padding-top: 1px; }
-.log .new { color: var(--gold); } .log .priv { color: var(--warn); }
+.log .new { color: #fff; } .log .priv { color: var(--warn); }
 .curtain { text-align: center; padding: 18px 8px; } .curtain h2 { font-size: 24px; margin-bottom: 6px; }
-.err { color: #a30000; font-size: 13px; margin-top: 8px; font-weight: 700; }
-.end table, .insp table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th, .insp td { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(0,0,0,.25); font-size: 14px; } .end td.r, .end th.r, .insp td.r { text-align: right; }
-.insp { background: #fff; color: #111; border: 3px solid #111; } .insp h3 { color: #111; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.insp .pic { background: #000; border-radius: 12px; height: 120px; display: grid; place-items: center; margin-bottom: 8px; } .insp .pic svg { height: 100px; width: 100px; }
-.insp td { border-bottom-color: #ddd; }
-.xbtn { background: none; border: 2px solid #111; border-radius: 99px; width: 28px; height: 28px; font-weight: 900; line-height: 1; }
+.curtain .btn { background: var(--goldink); color: var(--gold); border-color: var(--goldink); font-weight: 700; padding: 8px 20px; }
+.err { color: #8a1d12; font-size: 13px; margin-top: 8px; font-weight: 700; }
+.end table, .insp table { width: 100%; border-collapse: collapse; margin: 8px 0; } .end td, .end th, .insp td { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(0,0,0,.2); font-size: 14px; } .end td.r, .end th.r, .insp td.r { text-align: right; }
+.insp h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.insp .pic { background: var(--tile); border-radius: 12px; height: 120px; display: grid; place-items: center; margin-bottom: 8px; } .insp .pic svg { height: 100px; width: 100px; }
+.insp td { border-bottom-color: var(--line); }
+.xbtn { background: none; border: 1px solid var(--line); border-radius: 99px; width: 28px; height: 28px; font-weight: 700; line-height: 1; color: var(--text); }
 </style>
 <style>
 /* ---- setup + rulebook ---- */
 .setup { max-width: 640px; margin: 28px auto; padding: 0 16px; }
-.setup h1 { font-size: 72px; line-height: .9; transform: rotate(-3deg); margin-bottom: 14px; color: #fff; text-shadow: 4px 4px 0 #000, 6px 6px 0 var(--gold); letter-spacing: -2px; }
-.setup .tag { color: #d6d3c6; margin-bottom: 18px; max-width: 52ch; }
-.setup .seg { display: inline-flex; border: 2px solid #6b6960; border-radius: 99px; overflow: hidden; }
-.setup .seg button { background: #1d1d1b; color: #f4f1e6; border: 0; padding: 6px 18px; font-weight: 700; } .setup .seg button:hover { background: #34332e; } .setup .seg button.on { background: var(--gold); color: #000; }
+.setup h1 { font-size: 68px; line-height: .92; margin-bottom: 14px; letter-spacing: -2px; }
+.setup h1 span { color: var(--gold); }
+.setup .tag { color: var(--mute); margin-bottom: 18px; max-width: 52ch; }
+.setup .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.setup .seg button { background: var(--tile); color: var(--text); border: 0; padding: 6px 18px; font-weight: 600; } .setup .seg button:hover { background: var(--tile2); }
+.setup .seg button.on { background: var(--gold); color: var(--goldink); font-weight: 700; }
 .setup .prow { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.setup input[type=text], .setup select { background: #1d1d1b; color: var(--cardtext); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 0; }
-.setup .tk { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); border: 2px solid #000; outline: 2px solid #fff; display: grid; place-items: center; color: #000; font-weight: 900; font-size: 13px; }
-.setup .who { font-size: 12.5px; font-weight: 800; border: 1px solid var(--mute); border-radius: 99px; padding: 1px 10px; justify-self: end; }
-.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; } .cls b { color: var(--cardtext); }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: start center; overflow: auto; padding: 24px 12px; z-index: 20; }
-.modal .sheet { background: var(--card); color: var(--cardtext); border-radius: 18px; border: 3px solid var(--gold); max-width: 780px; width: 100%; padding: 20px 22px; }
-.modal h2 { font-size: 28px; color: var(--gold); margin-bottom: 6px; } .modal h3 { font-size: 18px; color: var(--gold); margin: 18px 0 6px; }
+.setup input[type=text], .setup select { background: var(--tile); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 0; }
+.setup .tk { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); border: 2px solid var(--bg); outline: 2px solid var(--text); display: grid; place-items: center; color: #14151a; font-weight: 800; font-size: 13px; }
+.setup .who { font-size: 12.5px; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; background: var(--tile); color: var(--text); min-width: 72px; }
+.setup .who:hover { background: var(--tile2); } .setup .who.human { border-color: var(--gold); color: var(--gold); }
+.cls { font-size: 13px; color: var(--mute); margin: 10px 0 0; display: grid; gap: 4px; } .cls b { color: var(--text); }
+.modal { position: fixed; inset: 0; background: rgba(8,9,11,.75); display: grid; place-items: start center; overflow: auto; padding: 24px 12px; z-index: 20; }
+.modal .sheet { background: var(--board); color: var(--text); border-radius: 18px; border: 1px solid var(--line); max-width: 780px; width: 100%; padding: 20px 22px; }
+.modal h2 { font-size: 26px; margin-bottom: 6px; } .modal h3 { font-size: 17px; color: var(--gold); margin: 18px 0 6px; }
 .modal p, .modal li { max-width: 68ch; } .modal ul { padding-left: 20px; margin: 6px 0; }
 .modal table { width: 100%; border-collapse: collapse; font-size: 13.5px; display: block; overflow-x: auto; } .modal th, .modal td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; } .modal td.r, .modal th.r { text-align: right; }
-.modal .btn { background: var(--gold); color: #000; border-color: var(--gold); }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 </style>
 <script>
@@ -151,12 +157,12 @@ const E = /*ENGINE*/;
 const STATES = /*STATES*/;
 (function () {
 'use strict';
-const COL = ['#2e8b1b', '#18909f', '#5b1a9e', '#8a5a14', '#f27d1a', '#b8189f', '#a50f15', '#ffcc00'];
-const TXT = ['#fff', '#fff', '#fff', '#fff', '#000', '#fff', '#fff', '#000'];       // band text colour per set
-const PCOL = ['#ff8a80', '#64b5ff', '#b2f26b', '#e9d8ff'];
+const COL = ['#6f9a6a', '#5c9aa6', '#8c76b4', '#a98763', '#d19a63', '#b87aa4', '#c26c70', '#d2bf73'];
+const TXT = COL.map(() => '#14151a');                                            // band text: dark on every muted band (contrast >= 4.5)
+const PCOL = ['#e58c80', '#78afdc', '#97c985', '#c9b0e6'];
 const CODE = { Oregon: 'OR', Washington: 'WA', Arkansas: 'AR', Oklahoma: 'OK', Texas: 'TX', Indiana: 'IN', Michigan: 'MI', Ohio: 'OH', Alabama: 'AL', 'North Carolina': 'NC', Georgia: 'GA', Maryland: 'MD', Virginia: 'VA', Pennsylvania: 'PA', Nevada: 'NV', Utah: 'UT', Colorado: 'CO', Connecticut: 'CT', 'New Jersey': 'NJ', Massachusetts: 'MA', 'New York': 'NY', California: 'CA' };
 const RT = E.makeRentTable();
-const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, middle: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
+const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
@@ -164,15 +170,15 @@ const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot'];
 
 /* ---------- artwork: icons for the corners, decks and each brand ---------- */
 const ICON = {
-  karma: '<circle cx="50" cy="50" r="47" fill="currentColor"/><g fill="var(--tb,#000)"><path id="kb" d="M50 50C47 30 58 14 80 16C70 24 68 36 74 46C66 40 57 42 50 50Z"/><use href="#kb" transform="rotate(120 50 50)"/><use href="#kb" transform="rotate(240 50 50)"/></g>',
-  policy: '<g fill="currentColor"><path d="M32 12H80Q86 12 86 18V74Q86 86 74 86H30Q22 86 22 76V30Q22 20 32 20Z"/></g><g fill="var(--tb,#ffcc00)"><rect x="38" y="30" width="34" height="6" rx="3"/><rect x="38" y="44" width="34" height="6" rx="3"/><rect x="38" y="58" width="26" height="6" rx="3"/></g><circle cx="28" cy="20" r="10" fill="currentColor"/><circle cx="28" cy="20" r="4.5" fill="var(--tb,#ffcc00)"/>',
-  cheat: '<g transform="rotate(-18 50 50)"><path d="M4 52Q50 6 96 52Q50 94 4 52Z" fill="currentColor"/><circle cx="50" cy="52" r="20" fill="var(--tb,#ff7a00)"/><circle cx="57" cy="52" r="14" fill="currentColor"/></g>',
-  factory: '<g fill="currentColor"><path d="M8 86V50L30 64V50L52 64V50L74 64V86Z"/><rect x="58" y="12" width="9" height="40" rx="2"/><rect x="74" y="12" width="9" height="40" rx="2"/></g><g fill="var(--fb,#000)"><rect x="18" y="72" width="10" height="8"/><rect x="38" y="72" width="10" height="8"/><rect x="58" y="72" width="10" height="8"/></g>',
-  tax: '<rect x="22" y="10" width="56" height="80" rx="8" fill="currentColor"/><text x="38" y="62" font-size="44" font-weight="900" text-anchor="middle" fill="var(--fb,#e1000f)" font-family="Georgia,serif">$</text><g fill="var(--fb,#e1000f)"><rect x="52" y="30" width="18" height="6" rx="3"/><rect x="52" y="44" width="18" height="6" rx="3"/><rect x="52" y="58" width="18" height="6" rx="3"/></g>',
-  prison: '<circle cx="50" cy="50" r="44" fill="#000"/><g stroke="#ffcc00" stroke-width="9"><path d="M22 14L88 78"/><path d="M12 28L74 90"/><path d="M26 10L90 66"/></g><g fill="#000" stroke="#ffcc00" stroke-width="3.5" stroke-linejoin="round"><rect x="12" y="50" width="26" height="22" rx="9" transform="rotate(-38 25 61)"/><rect x="62" y="28" width="26" height="22" rx="9" transform="rotate(-38 75 39)"/></g>',
-  judge: '<g fill="#000"><circle cx="50" cy="14" r="6"/><rect x="47" y="14" width="6" height="62"/><rect x="28" y="76" width="44" height="8" rx="3"/><rect x="12" y="24" width="76" height="6" rx="3"/><path d="M18 28L6 60H30Z" opacity=".0"/><path d="M12 30L4 62M12 30L28 62M88 30L72 62M88 30L96 62" stroke="#000" stroke-width="3" fill="none"/><path d="M2 62H30A14 12 0 0 1 2 62Z"/><path d="M70 62H98A14 12 0 0 1 70 62Z"/></g>',
-  officer: '<g fill="#000"><circle cx="58" cy="22" r="8"/><path d="M48 15L72 15L72 19L48 19ZM50 15Q60 4 70 15Z"/><path d="M50 34L68 34L74 54L58 60L52 48Z"/><path d="M52 36L34 46L26 60L34 63L46 52L56 46Z"/><path d="M68 36L86 30L90 38L72 48Z"/><rect x="86" y="18" width="5" height="26" rx="2" transform="rotate(20 88 31)"/><path d="M58 56L74 72L70 90L80 92L88 70L68 52Z"/><path d="M56 58L38 70L18 66L16 74L40 82L62 64Z"/></g>',
-  start: '<g transform="rotate(-28 50 50)"><ellipse cx="50" cy="50" rx="46" ry="26" fill="#000"/><text x="50" y="45" font-size="19" text-anchor="middle" fill="#ffcc00" font-weight="900" font-family="Georgia,serif">double</text><text x="50" y="65" font-size="19" text-anchor="middle" fill="#ffcc00" font-weight="900" font-family="Georgia,serif">down</text></g>',
+  karma: '<circle cx="50" cy="50" r="47" fill="currentColor"/><g fill="var(--tb,var(--tile))"><path id="kb" d="M50 50C47 30 58 14 80 16C70 24 68 36 74 46C66 40 57 42 50 50Z"/><use href="#kb" transform="rotate(120 50 50)"/><use href="#kb" transform="rotate(240 50 50)"/></g>',
+  policy: '<g fill="currentColor"><path d="M32 12H80Q86 12 86 18V74Q86 86 74 86H30Q22 86 22 76V30Q22 20 32 20Z"/></g><g fill="var(--tb,var(--tile))"><rect x="38" y="30" width="34" height="6" rx="3"/><rect x="38" y="44" width="34" height="6" rx="3"/><rect x="38" y="58" width="26" height="6" rx="3"/></g><circle cx="28" cy="20" r="10" fill="currentColor"/><circle cx="28" cy="20" r="4.5" fill="var(--tb,var(--tile))"/>',
+  cheat: '<g transform="rotate(-18 50 50)"><path d="M4 52Q50 6 96 52Q50 94 4 52Z" fill="currentColor"/><circle cx="50" cy="52" r="20" fill="var(--tb,var(--tile))"/><circle cx="57" cy="52" r="14" fill="currentColor"/></g>',
+  factory: '<g fill="currentColor"><path d="M8 86V50L30 64V50L52 64V50L74 64V86Z"/><rect x="58" y="12" width="9" height="40" rx="2"/><rect x="74" y="12" width="9" height="40" rx="2"/></g><g fill="var(--fb,var(--tile))"><rect x="18" y="72" width="10" height="8"/><rect x="38" y="72" width="10" height="8"/><rect x="58" y="72" width="10" height="8"/></g>',
+  tax: '<rect x="22" y="10" width="56" height="80" rx="8" fill="currentColor"/><text x="38" y="62" font-size="44" font-weight="900" text-anchor="middle" fill="var(--fb,var(--tile))" font-family="Georgia,serif">$</text><g fill="var(--fb,var(--tile))"><rect x="52" y="30" width="18" height="6" rx="3"/><rect x="52" y="44" width="18" height="6" rx="3"/><rect x="52" y="58" width="18" height="6" rx="3"/></g>',
+  prison: '<circle cx="50" cy="50" r="44" fill="currentColor"/><g stroke="var(--tile)" stroke-width="9"><path d="M22 14L88 78"/><path d="M12 28L74 90"/><path d="M26 10L90 66"/></g><g fill="currentColor" stroke="var(--tile)" stroke-width="3.5" stroke-linejoin="round"><rect x="12" y="50" width="26" height="22" rx="9" transform="rotate(-38 25 61)"/><rect x="62" y="28" width="26" height="22" rx="9" transform="rotate(-38 75 39)"/></g>',
+  judge: '<g fill="currentColor"><circle cx="50" cy="14" r="6"/><rect x="47" y="14" width="6" height="62"/><rect x="28" y="76" width="44" height="8" rx="3"/><rect x="12" y="24" width="76" height="6" rx="3"/><path d="M18 28L6 60H30Z" opacity=".0"/><path d="M12 30L4 62M12 30L28 62M88 30L72 62M88 30L96 62" stroke="currentColor" stroke-width="3" fill="none"/><path d="M2 62H30A14 12 0 0 1 2 62Z"/><path d="M70 62H98A14 12 0 0 1 70 62Z"/></g>',
+  officer: '<g fill="currentColor"><circle cx="58" cy="22" r="8"/><path d="M48 15L72 15L72 19L48 19ZM50 15Q60 4 70 15Z"/><path d="M50 34L68 34L74 54L58 60L52 48Z"/><path d="M52 36L34 46L26 60L34 63L46 52L56 46Z"/><path d="M68 36L86 30L90 38L72 48Z"/><rect x="86" y="18" width="5" height="26" rx="2" transform="rotate(20 88 31)"/><path d="M58 56L74 72L70 90L80 92L88 70L68 52Z"/><path d="M56 58L38 70L18 66L16 74L40 82L62 64Z"/></g>',
+  start: '<g transform="rotate(-28 50 50)"><ellipse cx="50" cy="50" rx="46" ry="26" fill="currentColor"/><text x="50" y="45" font-size="19" text-anchor="middle" fill="var(--tile)" font-weight="900" font-family="Georgia,serif">double</text><text x="50" y="65" font-size="19" text-anchor="middle" fill="var(--tile)" font-weight="900" font-family="Georgia,serif">down</text></g>',
 };
 const GLYPH = [   // generic emblems, one per brand set (drawn here, not logos)
   '<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z M16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
@@ -186,28 +192,35 @@ const GLYPH = [   // generic emblems, one per brand set (drawn here, not logos)
 ];
 const svg = (inner, extra) => `<svg viewBox="0 0 100 100" ${extra || ''}>${inner}</svg>`;
 
-let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'middle' }, { name: BOTNAMES[2], human: false, cls: 'rich' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
+let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'rich' }, { name: BOTNAMES[2], human: false, cls: 'poor' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
 let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false, inspect = null;
 
 
 /* ---------- setup ---------- */
 function renderSetup() {
   const rows = setup.rows.slice(0, setup.n);
-  $('root').innerHTML = `<div class="setup"><h1>Double<br>Down</h1>
+  $('root').innerHTML = `<div class="setup"><h1>Double <span>Down</span></h1>
   <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on the Double Down corner to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Players</h3>
       <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
     ${rows.map((r, i) => `<div class="prow"><span class="tk" style="--pc:${PCOL[i]}">${i + 1}</span>
       <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
-      <span class="who">${i === 0 ? 'You' : 'Bot'}</span>
-      <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="middle"${r.cls === 'middle' ? ' selected' : ''}>Middle</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
-    <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax.</span><span><b>Middle</b> starts with $1,200, collects $180 per lap, pays $10 tax per rent, survives 3 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent.</span></div>
-    <p class="hint">One human (you) against bots. Seat 1 moves first; each later seat starts with $60 more.</p>
+      <button class="who ${r.human ? 'human' : ''}" data-who="${i}" aria-label="Seat ${i + 1}: ${r.human ? 'human' : 'bot'}. Click to switch.">${r.human ? 'Human' : 'Bot'}</button>
+      <select id="cl${i}" aria-label="Player ${i + 1} class"><option value="poor"${r.cls === 'poor' ? ' selected' : ''}>Poor</option><option value="rich"${r.cls === 'rich' ? ' selected' : ''}>Rich</option></select></div>`).join('')}
+    <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax, loses the government after 2 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent, survives 3 strikes.</span></div>
+    <p class="hint" style="opacity:.8">Click Human or Bot to switch a seat. With several humans the device is passed around; a screen hides each player's private choices (offices, bluffs) until they confirm. Seat 1 moves first; each later seat starts with $70 more.</p>
     <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
   </div></div>`;
   document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
-  $('go').onclick = () => { readSetup(); start(setup.rows.slice(0, setup.n).map((r, i) => ({ ...r, human: i === 0 }))); };
+  document.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => {
+    readSetup(); const i = +b.dataset.who, r = setup.rows[i];
+    if (r.human && setup.rows.slice(0, setup.n).filter((x) => x.human).length < 2) return;   // at least one human must remain
+    r.human = !r.human;
+    if (r.human && /Bot$/.test(r.name)) r.name = 'Player ' + (i + 1); else if (!r.human && /^Player \d$/.test(r.name)) r.name = BOTNAMES[i];
+    renderSetup();
+  });
+  $('go').onclick = () => { readSetup(); start(setup.rows.slice(0, setup.n).map((r) => ({ ...r }))); };
   $('rules').onclick = () => { showRules = true; renderModal(); };
 }
 function readSetup() { for (let i = 0; i < setup.n; i++) { const a = $('nm' + i), b = $('cl' + i); if (a) setup.rows[i].name = (a.value.trim() || 'P' + (i + 1)); if (b) setup.rows[i].cls = b.value; } }
@@ -241,7 +254,7 @@ function tileCard(i) {
   return '';
 }
 function stateSvg(name, fill, code) {
-  return `<svg class="st" viewBox="0 0 100 100"><path d="${STATES[name]}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>${code ? `<text x="50" y="58" text-anchor="middle" font-size="25" font-weight="900" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="var(--body)">${code}</text>` : ''}</svg>`;
+  return `<svg class="st" viewBox="0 0 100 100"><path d="${STATES[name]}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>${code ? `<text x="50" y="58" text-anchor="middle" font-size="25" font-weight="800" fill="#14151a" font-family="var(--body)">${code}</text>` : ''}</svg>`;
 }
 
 function render() {
@@ -252,10 +265,10 @@ function render() {
   const vis = needCurtain ? -1 : viewer;                       // whose private information may be shown
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
-      <button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button><button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
-    <div class="bw">${statusHTML(S)}${boardHTML(S, over ? -2 : vis)}</div>
-    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${inspect !== null ? inspectHTML(S, vis, over) : ''}${govHTML(S)}${playersHTML(S, vis)}${logHTML(S, vis, over)}</div></div>`;
-  $('undo').onclick = () => { inspect = null; undo(); }; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
+      ${multi ? '' : `<button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button>`}<button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : vis, pend ? pend.pid : -1)}</div>
+    <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${inspect !== null ? inspectHTML(S, vis, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, vis, over)}</div></div>`;
+  if ($('undo')) $('undo').onclick = () => { inspect = null; undo(); }; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
   const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
   document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; answer(b.dataset.o); });
   document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; render(); });
@@ -265,49 +278,50 @@ function render() {
   prevLog = S.log.length;
 }
 
-function statusHTML(S) {
+function statusHTML(S, pend) {
   const gov = S.gov >= 0 ? S.players[S.gov] : null;
   const lim = gov ? S.cfg.strikeLimit[gov.cls] : 0;
   const last = [...S.log].reverse().find((l) => !l.priv);
   const laws = S.policies.map((c) => `<span class="chip law" title="${esc(E.policyText(S, c))}">${esc(shortLaw(E.policyText(S, c)))}</span>`).join('');
-  return `<div class="status"><span class="chip">Round ${Math.min(S.round, S.cfg.rounds)} / ${S.cfg.rounds}</span>
-    <span class="chip gold">${gov ? 'Government: ' + esc(gov.name) + `<span class="pips">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span>` : 'Government seat vacant'}</span>
+  const turn = pend ? `<span class="chip turn">${esc(S.players[pend.pid].name)}'s turn</span>` : '';
+  return `<div class="status">${turn}<span class="chip">Round ${Math.min(S.round, S.cfg.rounds)} / ${S.cfg.rounds}</span>
+    <span class="chip ${gov ? 'gold' : ''}">${gov ? 'Government: ' + esc(gov.name) + `<span class="pips">${Array.from({ length: lim }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span>` : 'Government seat vacant'}</span>
     ${laws || '<span class="chip law">No policies in force</span>'}
     <span class="last">${last ? esc(last.m) : '&nbsp;'}</span></div>`;
 }
 
-function boardHTML(S, vis) {
+function boardHTML(S, vis, actPid) {
   const place = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
   const side = (i) => (i === 0 ? 'c0' : i < 10 ? 'top' : i === 10 ? 'c1' : i < 20 ? 'right' : i === 20 ? 'c2' : i < 30 ? 'bottom' : i === 30 ? 'c3' : 'left');
   let h = '<div class="board" id="board">';
   for (let i = 0; i < 40; i++) {
     const t = E.TILES[i], [r, c] = place(i), sd = side(i);
-    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
+    const toks = S.players.map((p) => (!p.bankrupt && p.pos === i ? `<span class="tok ${p.id === actPid ? 'act' : ''}" style="--pc:${PCOL[p.id]}" title="${esc(p.name)}">${esc(p.name[0].toUpperCase())}</span>` : '')).join('');
     const o = S.owner[i], oc = o >= 0 ? PCOL[o] : '';
     const hq = (S.level[i] > 0 && (o === vis || vis === -2)) ? '<span class="hq">HQ</span>' : '';
     const pill = (txt, cls) => `<span class="pill ${cls || ''} ${o >= 0 ? 'owned' : ''}" ${o >= 0 ? `style="--oc:${oc}"` : ''}>${txt}</span>`;
     let fr = '', title = '';
     if (t.t === 'prop') {
       title = `${t.brand} ${t.state}. ${rentLine(i)}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
-      fr = `<div class="fr prop" style="--c:${COL[t.g]};--tc:${TXT[t.g]};--gc:${TXT[t.g]}"><div class="card"><div class="bd">${stateSvg(t.state, COL[t.g] === '#ffcc00' ? '#ffcc00' : COL[t.g], CODE[t.state])}<span class="badge">${svg(GLYPH[t.g].replace(/viewBox/, ''), '').replace('viewBox="0 0 100 100"', 'viewBox="0 0 24 24"')}</span>${hq}</div><div class="bn" style="font-size:${Math.min(1.12, 7.2 / (t.brand.length * 0.9)).toFixed(2)}em">${esc(t.brand)}</div></div>${pill(money(t.price))}</div>`;
+      fr = `<div class="fr prop" style="--c:${COL[t.g]};--tc:${TXT[t.g]};--gc:${TXT[t.g]}"><div class="card"><div class="bd">${stateSvg(t.state, COL[t.g], CODE[t.state])}<span class="badge">${svg(GLYPH[t.g].replace(/viewBox/, ''), '').replace('viewBox="0 0 100 100"', 'viewBox="0 0 24 24"')}</span>${hq}</div><div class="bn" style="font-size:${Math.min(1.12, 7.2 / (t.brand.length * 0.9)).toFixed(2)}em">${esc(t.brand)}</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'fact') {
       title = `${t.name} resource. ${rentLine(i)}`;
-      fr = `<div class="fr factt" style="--fb:#000"><div class="card"><div class="bd" style="color:#fff">${svg(ICON.factory)}</div><div class="bn plain">${esc(t.name.toUpperCase())} FACT.</div></div>${pill(money(t.price))}</div>`;
+      fr = `<div class="fr factt" style="--ic:#bdbbb1"><div class="card"><div class="bd">${svg(ICON.factory)}</div><div class="bn plain">${esc(t.name.toUpperCase())} FACT.</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'karma' || t.t === 'policy' || t.t === 'cheat') {
-      const bg = { karma: '#00ff7f', policy: '#ffcc00', cheat: '#ff7a00' }[t.t];
+      const bg = { karma: '#78b394', policy: '#8ca6c2', cheat: '#cd8f69' }[t.t];
       title = { karma: 'Karma deck: draw a card.', policy: 'Policy deck: draw a policy that takes effect at once.', cheat: 'Cheat deck: draw a free cheat card.' }[t.t];
-      fr = `<div class="fr deckt" style="--tb:${bg}"><div class="card"><div class="bd" style="color:#000">${svg(ICON[t.t])}</div><div class="bn plain" style="color:#000">${t.t.toUpperCase()} DECK</div></div></div>`;
+      fr = `<div class="fr deckt" style="--ic:${bg}"><div class="card"><div class="bd">${svg(ICON[t.t])}</div><div class="bn plain">${t.t.toUpperCase()} DECK</div></div></div>`;
     } else if (t.t === 'taxpct' || t.t === 'taxflat') {
       title = 'Income Tax: ' + (t.t === 'taxpct' ? '10% of your cash' : '$75') + ', paid to the bank.';
-      fr = `<div class="fr taxt" style="--fb:#e1000f"><div class="card"><div class="bd" style="color:#fff">${svg(ICON.tax)}</div><div class="bn plain">INCOME TAX</div></div><span class="pill red">${t.t === 'taxpct' ? '10%' : '$75'}</span></div>`;
+      fr = `<div class="fr taxt" style="--ic:#cc7a73"><div class="card"><div class="bd">${svg(ICON.tax)}</div><div class="bn plain">INCOME TAX</div></div><span class="pill red">${t.t === 'taxpct' ? '10%' : '$75'}</span></div>`;
     } else {
       const k = { start: 'start', prison: 'prison', judge: 'judge', gotoprison: 'officer' }[t.t];
       title = { start: 'Double Down: take the government seat, or strike the government. Lap bonus when you pass.', prison: 'Prison: just visiting when you land here.', judge: 'Judge: strike the government.', gotoprison: 'Go to Prison.' }[t.t];
-      fr = `<div class="fr corner"><div class="card"><svg class="ic" viewBox="0 0 100 100">${ICON[k]}</svg></div></div>`;
+      fr = `<div class="fr corner" style="--ic:${t.t === 'start' ? 'var(--gold)' : '#bdbbb1'}"><div class="card"><svg class="ic" viewBox="0 0 100 100">${ICON[k]}</svg></div></div>`;
     }
-    h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks">${toks}</div></div>`;
+    h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''} ${S.players[actPid] && S.players[actPid].pos === i ? 'here' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks">${toks}</div></div>`;
   }
-  h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy" style="--tb:#000">${svg(ICON.policy.replace(/--tb,#ffcc00/g, '--tb,#000'))}<b>Policy<br>Deck</b></div><div class="cent cheat" style="--tb:#000">${svg(ICON.cheat.replace(/--tb,#ff7a00/g, '--tb,#000'))}<b>Cheat<br>Deck</b></div>
+  h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy">${svg(ICON.policy)}<b>Policy<br>Deck</b></div><div class="cent cheat">${svg(ICON.cheat)}<b>Cheat<br>Deck</b></div>
    <div class="oval"><span>double<br>down</span></div></div>`;
   return h;
 }
@@ -362,10 +376,10 @@ function govHTML(S) {
     <div class="hint" style="margin:2px 0 8px">Tax collected this game: <span class="num">${money(S.stats.taxIncome)}</span>. Landing on Double Down or the Judge can add a strike.</div>` : '<div style="margin-bottom:8px">Seat vacant. Land on Double Down to take it.</div>';
   return `<div class="card"><h3>Government and policies</h3>${head}<div class="hint" style="margin:0 0 2px">In force (at most two):</div>${laws}</div>`;
 }
-function playersHTML(S, vis) {
+function playersHTML(S, pend) {
   return `<div class="card"><h3>Players</h3>${S.players.map((p) => {
     const props = S.owner.reduce((a, o) => a + (o === p.id ? 1 : 0), 0);
-    return `<div class="pl ${p.bankrupt ? 'out' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill2 ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill2 gov">GOV</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
+    return `<div class="pl ${p.bankrupt ? 'out' : ''} ${pend && pend.pid === p.id ? 'turn' : ''}"><span class="dot" style="--pc:${PCOL[p.id]}">${esc(p.name[0].toUpperCase())}</span><span class="nm">${esc(p.name)} <span class="pill2 ${p.cls}">${p.cls}</span>${S.gov === p.id ? ' <span class="pill2 gov">GOV</span>' : ''}${pend && pend.pid === p.id ? ' <span class="pill2 turn">TURN</span>' : ''}</span><span class="num"><b>${p.bankrupt ? 'out' : money(p.cash)}</b></span>
       <span class="meta"><span>${props} propert${props === 1 ? 'y' : 'ies'}</span>${p.prison > 0 ? '<span>in prison</span>' : ''}<span>${p.human ? 'human' : 'bot'}</span>${p.passes.length ? `<span>${p.passes.length} cheat card${p.passes.length > 1 ? 's' : ''}</span>` : ''}</span></div>`;
   }).join('')}</div>`;
 }
@@ -381,12 +395,13 @@ function renderModal() {
   const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
   <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
+  <h3>Playing with several humans</h3><p>Mark any seat as Human on the start screen. The device is passed from player to player: before each human decision a screen asks that player to take over, and hides offices and private log lines from everyone else. Undo is switched off in games with more than one human.</p>
   <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent. Click any tile to inspect it.</li><li>The Go to Prison corner and some Karma cards send you to the Prison corner. Landing there by dice is only a visit. In prison you pay $50 or roll doubles, and after three failed rolls you pay and move.</li></ul>
-  <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, middle $10, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor or rich government, three remove a middle one. An empty seat draws one random policy.</li></ul>
+  <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor government, three remove a rich one. An empty seat draws one random policy.</li></ul>
   <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
   <h3>Bankruptcy</h3><p>If you cannot pay, you sell offices and properties to the bank at half price. If even that cannot cover a debt to another player, you are out: that player takes your cash and your properties.</p>
-  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Middle</td><td class="r">$1,200</td><td class="r">$180</td><td class="r">$10</td><td class="r">3</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">2</td></tr></table>
-  <p class="hint">Each seat after the first starts with $60 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
+  <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">3</td></tr></table>
+  <p class="hint">Each seat after the first starts with $70 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
   <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
   <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;
   document.body.appendChild(d);
