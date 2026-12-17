@@ -4,12 +4,14 @@ const CLS = ['poor', 'rich'];
 
 function shuffle(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// mode: '2' = one poor, one rich; '3' = poor, rich + one random; '4' = poor, rich + two random
+// mode: '2' = one poor, one rich; 'n' = poor, rich + (n-2) random classes (n up to 6)
 function lineup(mode, R) {
   const rnd = () => CLS[Math.floor(R() * 2)];
   if (mode === '2') return shuffle(['poor', 'rich'], R);
   if (mode === '3') return shuffle(['poor', 'rich', rnd()], R);
   if (mode === '4') return shuffle(['poor', 'rich', rnd(), rnd()], R);
+  if (mode === '5') return shuffle(['poor', 'rich', rnd(), rnd(), rnd()], R);
+  if (mode === '6') return shuffle(['poor', 'rich', rnd(), rnd(), rnd(), rnd()], R);
   throw new Error('bad mode');
 }
 

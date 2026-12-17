@@ -21,6 +21,14 @@ test('win rate per class within 3 pts of fair in 2p, 3p, 4p', () => {
     const s = run(C2, m); for (const c of ['poor', 'rich']) near(s.winRate[c], 100 / n, 3, m + ' ' + c);
   }
 });
+test('5 and 6 player tables stay balanced too (class win rate within 3 pts of fair, seat spread <= 3.5, early ends <= 20%)', () => {
+  for (const [m, n] of [['5', 5], ['6', 6]]) {
+    const s = summarize(runBatch(C2, m, Math.round(N / 2), 321), m);
+    for (const c of ['poor', 'rich']) near(s.winRate[c], 100 / n, 3, m + ' ' + c);
+    assert.ok(Math.max(...s.seatWin) - Math.min(...s.seatWin) <= 3.5, m + ' seat spread ' + s.seatWin.join('/'));
+    assert.ok(s.early <= 20, m + ' early ' + s.early);
+  }
+});
 test('seat order spread <= 3.5 pts', () => {
   for (const [cfg, m] of [[C2, '2'], [C2, '3'], [C2, '4']]) {
     const s = run(cfg, m); assert.ok(Math.max(...s.seatWin) - Math.min(...s.seatWin) <= 3.5, m + ' seat spread ' + s.seatWin.join('/'));

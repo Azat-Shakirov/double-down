@@ -16,10 +16,27 @@ function rng(seed) {
 // ask() returns the next stored answer, or throws NeedInput when the game has to wait for a human. Bots never call it,
 // so simulations are unchanged (same RNG order).
 class NeedInput extends Error { constructor(req) { super('need input'); this.req = req; } }
+// Two special answers exist for online play. 'auto' = "a bot decides this one for the absent player" (autoPick below, no RNG, so
+// replays stay deterministic). 'forfeit' = the player is out for missing too many turns; only legal on a 'turn' request.
+function autoPick(S, req) {
+  const p = S.players[req.pid], has = (id) => req.options.some((o) => o.id === id);
+  switch (req.type) {
+    case 'turn': case 'again': return 'roll';
+    case 'buy': { const price = TILES[p.pos].price; return p.cash >= price + 150 ? 'buy' : 'skip'; }
+    case 'strike': return 'no';
+    case 'sell': return 'decline';
+    case 'audit': return 'accept';
+    case 'claim': return 'honest';
+    case 'respond': return 'pay';
+    default: return has('payout') ? 'payout' : req.options[0].id;
+  }
+}
 function ask(S, req) {
   if (S.ai < S.answers.length) {
-    const a = S.answers[S.ai];
-    if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
+    let a = S.answers[S.ai];
+    if (a === 'auto') { a = autoPick(S, req); if (S.log && req.type === 'turn') L(S, req.pid, S.players[req.pid].name + ' is away: a bot plays this turn'); }
+    else if (a === 'forfeit') { if (req.type !== 'turn') throw new Error('forfeit is only legal on a turn'); }
+    else if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
     S.ai++; return a;
   }
   throw new NeedInput(req);
@@ -600,6 +617,7 @@ function turnHuman(S, p) {
     if (p.prison > 0) { opts.push({ id: 'payout', label: 'Pay $' + fine + ' to leave Prison' }); opts.push({ id: 'roll', label: 'Roll for doubles to leave Prison (' + p.prison + ' tries left)' }); }
     else opts.push({ id: 'roll', label: 'Roll the dice' });
     const a = ask(S, { type: 'turn', pid: p.id, prompt: p.name + ', your turn.', options: opts });
+    if (a === 'forfeit') { L(S, p.id, p.name + ' missed too many turns and is out of the game'); goBankrupt(S, p, null); return; }
     if (a === 'roll') break;
     if (a === 'payout') { L(S, p.id, p.name + ' pays $' + fine + ' to leave Prison'); pay(S, p, fine, null); if (p.bankrupt) return; p.prison = 0; continue; }
     if (a.startsWith('build:')) {
