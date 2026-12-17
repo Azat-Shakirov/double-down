@@ -129,6 +129,19 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 .insp .pic { background: var(--tile); border-radius: 12px; height: 120px; display: grid; place-items: center; margin-bottom: 8px; } .insp .pic svg { height: 100px; width: 100px; }
 .insp td { border-bottom-color: var(--line); }
 .xbtn { background: none; border: 1px solid var(--line); border-radius: 99px; width: 28px; height: 28px; font-weight: 700; line-height: 1; color: var(--text); }
+
+.prow2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.setup .prow3, .prow3 { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.prow3 .tk { width: 28px; height: 28px; border-radius: 50%; background: var(--pc); border: 2px solid var(--bg); outline: 2px solid var(--text); display: grid; place-items: center; color: #14151a; font-weight: 800; font-size: 13px; }
+.prow3 select { background: var(--tile); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font: inherit; }
+.pill2.bot, .pill2.host { background: var(--tile2); color: var(--text); }
+.roomcode { font-family: var(--display); font-weight: 800; font-size: 56px; letter-spacing: 8px; line-height: 1; color: var(--gold); }
+.card.warn { border-color: var(--warn); color: var(--text); font-weight: 600; }
+.topbar .chip { background: var(--tile); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-weight: 600; white-space: nowrap; }
+.topbar .chip.you { border-color: var(--pc); }
+.btn { white-space: nowrap; }
+.toks.many { font-size: .82em; gap: .15em; }
+@media (max-width: 560px) { .prow3 { grid-template-columns: 30px 1fr auto; } .prow3 .btn { grid-column: 2 / -1; } .roomcode { font-size: 42px; letter-spacing: 5px; } }
 </style>
 <style>
 /* ---- setup + rulebook ---- */
@@ -159,14 +172,15 @@ const STATES = /*STATES*/;
 'use strict';
 const COL = ['#6f9a6a', '#5c9aa6', '#8c76b4', '#a98763', '#d19a63', '#b87aa4', '#c26c70', '#d2bf73'];
 const TXT = COL.map(() => '#14151a');                                            // band text: dark on every muted band (contrast >= 4.5)
-const PCOL = ['#e58c80', '#78afdc', '#97c985', '#c9b0e6'];
+const PCOL = ['#e58c80', '#78afdc', '#97c985', '#c9b0e6', '#e3c46f', '#76c9c0'];
 const CODE = { Oregon: 'OR', Washington: 'WA', Arkansas: 'AR', Oklahoma: 'OK', Texas: 'TX', Indiana: 'IN', Michigan: 'MI', Ohio: 'OH', Alabama: 'AL', 'North Carolina': 'NC', Georgia: 'GA', Maryland: 'MD', Virginia: 'VA', Pennsylvania: 'PA', Nevada: 'NV', Utah: 'UT', Colorado: 'CO', Connecticut: 'CT', 'New Jersey': 'NJ', Massachusetts: 'MA', 'New York': 'NY', California: 'CA' };
 const RT = E.makeRentTable();
 const CFG = { noTaxCheat: true, cheatByClass: { poor: { rate: .25, govRate: .2 }, rich: { rate: .25, govRate: .2 } } };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
-const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot'];
+const BOTNAMES = ['Ada Bot', 'Bo Bot', 'Cy Bot', 'Di Bot', 'Eli Bot', 'Fay Bot'];
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } } };
 
 /* ---------- artwork: icons for the corners, decks and each brand ---------- */
 const ICON = {
@@ -192,7 +206,8 @@ const GLYPH = [   // generic emblems, one per brand set (drawn here, not logos)
 ];
 const svg = (inner, extra) => `<svg viewBox="0 0 100 100" ${extra || ''}>${inner}</svg>`;
 
-let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, { name: BOTNAMES[1], human: false, cls: 'rich' }, { name: BOTNAMES[2], human: false, cls: 'poor' }, { name: BOTNAMES[3], human: false, cls: 'rich' }] };
+let setup = { n: 3, rows: [{ name: 'Player 1', human: true, cls: 'poor' }, ...[1, 2, 3, 4, 5].map((i) => ({ name: BOTNAMES[i], human: false, cls: i % 2 ? 'rich' : 'poor' }))] };
+let O = null;                       // online session (see the online section at the end)
 let G = null, cur = null, viewer = 0, ackPid = -1, prevLog = 0, err = '', showRules = false, inspect = null;
 
 
@@ -203,7 +218,7 @@ function renderSetup() {
   <p class="tag">A Monopoly-style game about business, government and cheating. Buy brands in US states, land on the Double Down corner to take the government, tax the table, and decide how honest to be. 30 rounds or last player standing.</p>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Players</h3>
-      <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+      <div class="seg" role="group" aria-label="Number of players">${[2, 3, 4, 5, 6].map((k) => `<button data-n="${k}" class="${setup.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
     ${rows.map((r, i) => `<div class="prow"><span class="tk" style="--pc:${PCOL[i]}">${i + 1}</span>
       <input type="text" id="nm${i}" value="${esc(r.name)}" maxlength="14" aria-label="Player ${i + 1} name">
       <button class="who ${r.human ? 'human' : ''}" data-who="${i}" aria-label="Seat ${i + 1}: ${r.human ? 'human' : 'bot'}. Click to switch.">${r.human ? 'Human' : 'Bot'}</button>
@@ -211,7 +226,8 @@ function renderSetup() {
     <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax, loses the government after 2 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent, survives 3 strikes.</span></div>
     <p class="hint" style="opacity:.8">Click Human or Bot to switch a seat. With several humans the device is passed around; a screen hides each player's private choices (offices, bluffs) until they confirm. Seat 1 moves first; each later seat starts with $70 more.</p>
     <div class="row" style="margin-top:12px"><button class="btn gold" id="go">Start game</button><button class="btn" id="rules">Read the rules</button></div>
-  </div></div>`;
+  </div>${onlineCardHTML()}</div>`;
+  wireOnlineCard();
   document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { readSetup(); setup.n = +b.dataset.n; renderSetup(); });
   document.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => {
     readSetup(); const i = +b.dataset.who, r = setup.rows[i];
@@ -319,7 +335,7 @@ function boardHTML(S, vis, actPid) {
       title = { start: 'Double Down: take the government seat, or strike the government. Lap bonus when you pass.', prison: 'Prison: just visiting when you land here.', judge: 'Judge: strike the government.', gotoprison: 'Go to Prison.' }[t.t];
       fr = `<div class="fr corner" style="--ic:${t.t === 'start' ? 'var(--gold)' : '#bdbbb1'}"><div class="card"><svg class="ic" viewBox="0 0 100 100">${ICON[k]}</svg></div></div>`;
     }
-    h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''} ${S.players[actPid] && S.players[actPid].pos === i ? 'here' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks">${toks}</div></div>`;
+    h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''} ${S.players[actPid] && S.players[actPid].pos === i ? 'here' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks ${S.players.filter((p) => !p.bankrupt && p.pos === i).length > 4 ? 'many' : ''}">${toks}</div></div>`;
   }
   h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy">${svg(ICON.policy)}<b>Policy<br>Deck</b></div><div class="cent cheat">${svg(ICON.cheat)}<b>Cheat<br>Deck</b></div>
    <div class="oval"><span>double<br>down</span></div></div>`;
@@ -395,7 +411,8 @@ function renderModal() {
   const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
   <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
-  <h3>Playing with several humans</h3><p>Mark any seat as Human on the start screen. The device is passed from player to player: before each human decision a screen asks that player to take over, and hides offices and private log lines from everyone else. Undo is switched off in games with more than one human.</p>
+  <h3>Playing with several humans</h3><p>Mark any seat as Human on the start screen. The device is passed from player to player: before each human decision a screen asks that player to take over, and hides offices and private log lines from everyone else. Undo is switched off in games with more than one human. Up to six players can share a table.</p>
+  <h3>Playing online</h3><p>One player creates a room and shares the five-letter code (or the link). Everyone joins on their own device, picks a class, and the host starts the game; open seats are played by bots. Your private information stays on the server and is sent only to you. If you do not act within about 90 seconds a bot plays your turn for you; if you miss three turns in a row you go bankrupt and your properties return to the bank.</p>
   <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent. Click any tile to inspect it.</li><li>The Go to Prison corner and some Karma cards send you to the Prison corner. Landing there by dice is only a visit. In prison you pay $50 or roll doubles, and after three failed rolls you pay and move.</li></ul>
   <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor government, three remove a rich one. An empty seat draws one random policy.</li></ul>
   <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
@@ -410,11 +427,163 @@ function renderModal() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('modal')) { showRules = false; $('modal').remove(); return; }
-  if (!G || !cur || $('modal') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if ((!G && !O) || !cur || $('modal') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   const n = +e.key; if (n >= 1 && n <= 9) { const b = document.querySelectorAll('.decide [data-o]')[n - 1]; if (b) b.click(); }
 });
 
-renderSetup();
+/* ---------- online play ---------- */
+// The server owns the game. This client only draws the view it is sent and posts decisions; the seed, the other
+// players' offices and everyone's private log lines never reach the browser.
+async function api(body) {
+  try {
+    const r = await fetch('/api/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let j; try { j = await r.json(); } catch (e) { j = { ok: false, error: r.status === 404 ? 'Online play is not available on this host.' : 'Unexpected reply from the server.' }; }
+    j.status = r.status; return j;
+  } catch (e) { return { ok: false, status: 0, error: 'Cannot reach the server.' }; }
+}
+const savedName = () => store.get('dd-name') || '';
+function onlineCardHTML() {
+  const last = store.get('dd-last'), sess = last && store.get('dd-room-' + last);
+  const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  return `<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Play online</h3>
+    <p class="hint" style="margin:0 0 8px">Everyone joins from their own device with a room code. Up to six players, bots fill empty seats.</p>
+    <div class="prow2"><input type="text" id="onName" maxlength="14" placeholder="Your name" value="${esc(savedName())}" aria-label="Your name">
+      <button class="btn gold" id="onCreate">Create room</button></div>
+    <div class="prow2" style="margin-top:8px"><input type="text" id="onCode" maxlength="5" placeholder="ROOM" value="${esc(q)}" aria-label="Room code" style="text-transform:uppercase;letter-spacing:3px;font-weight:700">
+      <button class="btn" id="onJoin">Join room</button></div>
+    ${sess ? `<div class="row" style="margin-top:10px"><button class="btn" id="onRe">Rejoin room ${esc(last)}</button></div>` : ''}
+    <div class="err" id="onErr" style="color:var(--bad)">${esc(err)}</div></div>`;
+}
+function wireOnlineCard() {
+  const nm = () => { const v = ($('onName').value || '').trim(); store.set('dd-name', v); return v; };
+  const fail = (m) => { $('onErr').textContent = m || ''; };
+  $('onCreate').onclick = async () => {
+    const r = await api({ op: 'create', name: nm() }); if (!r.ok) return fail(r.error);
+    saveSession(r.code, r.token, r.seat); enter(r.code, r.token, r.seat);
+  };
+  $('onJoin').onclick = async () => {
+    const code = ($('onCode').value || '').trim().toUpperCase(); if (code.length !== 5) return fail('Enter the five-letter room code.');
+    const old = store.get('dd-room-' + code), tok = old ? JSON.parse(old).token : null;
+    const r = await api({ op: 'join', code, name: nm(), token: tok }); if (!r.ok) return fail(r.error);
+    saveSession(r.code, r.token, r.seat); enter(r.code, r.token, r.seat);
+  };
+  const re = $('onRe'); if (re) re.onclick = () => { const c = store.get('dd-last'), s = JSON.parse(store.get('dd-room-' + c)); enter(c, s.token, s.seat); };
+}
+function saveSession(code, token, seat) { store.set('dd-room-' + code, JSON.stringify({ token, seat })); store.set('dd-last', code); }
+function enter(code, token, seat) {
+  if (O) clearTimeout(O.timer);
+  G = null; cur = null; err = ''; inspect = null; prevLog = 0;
+  O = { code, token, seat, view: null, v: 0, off: 0, fails: 0, busy: false, prevTotal: 0, timer: null, ticker: null };
+  try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) { /* ignore */ }
+  $('root').innerHTML = '<div class="setup"><p class="tag">Joining room ' + esc(code) + '...</p></div>';
+  O.ticker = setInterval(tickCountdown, 1000);
+  poll();
+}
+function leaveOnline(msg, forget) {
+  if (O) { clearTimeout(O.timer); clearInterval(O.ticker); if (forget) { store.del('dd-room-' + O.code); if (store.get('dd-last') === O.code) store.del('dd-last'); } }
+  O = null; cur = null; err = msg || '';
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+  renderSetup();
+}
+async function poll() {
+  const me = O; if (!me) return;
+  const r = await api({ op: 'state', code: me.code, token: me.token, v: me.v });
+  if (O !== me) return;
+  if (r.status === 401 || r.status === 404) return leaveOnline(r.error || 'That room is gone.', true);
+  if (r.ok) {
+    me.fails = 0; me.off = r.now - Date.now();
+    if (!r.unchanged) { me.v = r.v; me.view = r; me.busy = false; applyView(); }
+  } else { me.fails++; banner(me.fails > 1 ? 'Connection problem, retrying...' : ''); }
+  const mine = me.view && me.view.pending && me.view.pending.type !== 'wait';
+  me.timer = setTimeout(poll, document.hidden ? 4000 : mine ? 3000 : 1500);
+}
+function banner(t) { const b = $('net'); if (b) b.textContent = t; }
+function applyView() {
+  const v = O.view;
+  if (v.phase === 'lobby') { cur = null; return renderLobby(); }
+  cur = { S: v.S, pending: v.pending || null };
+  prevLog = Math.max(0, O.prevTotal - v.S.logOff);
+  renderOnline();
+  O.prevTotal = v.S.logOff + v.S.log.length;
+}
+async function act(body) {
+  if (!O || O.busy) return; O.busy = true;
+  const r = await api({ ...body, code: O.code, token: O.token });
+  if (!r.ok) { O.busy = false; err = r.error || ''; if (O.view) applyView(); return; }
+  O.busy = false; clearTimeout(O.timer); poll();
+}
+
+function lobbySeatRow(v, s, i) {
+  const host = v.host, isMe = s.me;
+  const clsSel = (id, val, dis) => `<select id="${id}" ${dis ? 'disabled' : ''} aria-label="Class of seat ${i + 1}"><option value="poor"${val === 'poor' ? ' selected' : ''}>Poor</option><option value="rich"${val === 'rich' ? ' selected' : ''}>Rich</option></select>`;
+  let who, ctl = '', cl;
+  if (s.kind === 'open') { who = '<span style="color:var(--mute)">Open seat (plays as a bot if nobody joins)</span>'; cl = host ? clsSel('sc' + i, s.cls) : `<span class="hint" style="margin:0">${s.cls}</span>`; if (host) ctl = `<button class="btn" data-bot="${i}">Make bot</button>`; }
+  else if (s.kind === 'bot') { who = `${esc(s.name)} <span class="pill2 bot">bot</span>`; cl = host ? clsSel('sc' + i, s.cls) : `<span class="hint" style="margin:0">${s.cls}</span>`; if (host) ctl = `<button class="btn" data-open="${i}">Open</button>`; }
+  else { who = `${esc(s.name)}${isMe ? ' <b>(you)</b>' : ''}${i === v.hostSeat ? ' <span class="pill2 host">host</span>' : ''}`; cl = isMe ? clsSel('mycls', s.cls) : `<span class="hint" style="margin:0">${s.cls}</span>`; if (host && !isMe) ctl = `<button class="btn" data-open="${i}">Remove</button>`; }
+  return `<div class="prow3"><span class="tk" style="--pc:${PCOL[i]}">${i + 1}</span><span class="nm3">${who}</span>${cl}${ctl}</div>`;
+}
+function renderLobby() {
+  const v = O.view, link = location.origin + location.pathname + '?room=' + O.code;
+  $('root').innerHTML = `<div class="setup"><h1>Double <span>Down</span></h1>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="hint" style="margin:0">Room code</div><div class="roomcode" aria-label="Room code ${esc(O.code.split('').join(' '))}">${esc(O.code)}</div></div>
+      <div class="row"><button class="btn" id="copy">Copy invite link</button><button class="btn" id="lvl">Leave</button></div></div>
+      <div class="hint" id="copied" style="min-height:1.3em">Share the code or the link. Friends enter it on their own device.</div>
+      ${v.host ? `<div class="row" style="justify-content:space-between;margin:6px 0"><b>Seats</b><div class="seg" role="group" aria-label="Number of seats">${[2, 3, 4, 5, 6].map((k) => `<button data-n="${k}" class="${v.seats.length === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>` : '<h3 style="margin:8px 0">Players</h3>'}
+      ${v.seats.map((s, i) => lobbySeatRow(v, s, i)).join('')}
+      <div class="cls"><span><b>Poor</b> starts with $650, collects $300 per lap, pays no rent tax, loses the government after 2 strikes.</span><span><b>Rich</b> starts with $1,250, collects $170 per lap, pays $20 tax per rent, survives 3 strikes.</span></div>
+      <div class="row" style="margin-top:12px">${v.host ? '<button class="btn gold" id="startOn">Start game</button><span class="hint" style="margin:0">Empty seats play as bots. Seat 1 moves first; each later seat starts with $70 more.</span>' : '<span class="hint" style="margin:0">Waiting for the host to start the game...</span>'}<button class="btn" id="rules">Read the rules</button></div>
+      <div class="err" id="onErr" style="color:var(--bad)">${esc(err)}</div><div class="hint" id="net"></div></div></div>`;
+  const cfg = async (b) => { const r = await api({ op: 'config', code: O.code, token: O.token, ...b }); if (!r.ok) { err = r.error; applyView(); } else { err = ''; clearTimeout(O.timer); poll(); } };
+  document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => cfg({ n: +b.dataset.n }));
+  document.querySelectorAll('[data-bot]').forEach((b) => b.onclick = () => cfg({ seat: +b.dataset.bot, kind: 'bot' }));
+  document.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => cfg({ seat: +b.dataset.open, kind: 'open' }));
+  v.seats.forEach((s, i) => { const e = $('sc' + i); if (e) e.onchange = () => cfg({ seat: i, cls: e.value }); });
+  const mc = $('mycls'); if (mc) mc.onchange = async () => { await api({ op: 'setme', code: O.code, token: O.token, cls: mc.value }); clearTimeout(O.timer); poll(); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('copied').textContent = 'Link copied: ' + link; } catch (e) { $('copied').textContent = link; } };
+  $('lvl').onclick = async () => { await api({ op: 'leave', code: O.code, token: O.token }); leaveOnline('', true); };
+  $('rules').onclick = () => { showRules = true; renderModal(); };
+  const st = $('startOn'); if (st) st.onclick = async () => { const r = await api({ op: 'start', code: O.code, token: O.token }); if (!r.ok) { err = r.error; applyView(); } else { err = ''; clearTimeout(O.timer); poll(); } };
+}
+
+function waitHTML(S, p, v) {
+  const pl = S.players[p.pid];
+  return `<div class="card decide"><div class="row" style="justify-content:space-between"><span style="font-weight:900;border:2px solid #111;border-radius:99px;padding:0 10px;background:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="font-weight:700">Cash ${money(pl.cash)}</span></div>
+    <div class="prompt">Waiting for ${esc(pl.name)}${v.seats[p.pid].kind === 'human' ? '' : ' (bot)'}.</div>
+    <div class="hint" id="cd2"></div></div>`;
+}
+function renderOnline() {
+  const v = O.view, S = cur.S, pend = cur.pending, over = v.phase === 'over', me = O.seat;
+  const mine = pend && pend.type !== 'wait';
+  const meP = S.players[me], missed = v.seats[me].missed;
+  const warn = meP.bankrupt && !over ? `<div class="card warn">You are out of the game${v.seats[me].out ? ' (three turns missed)' : ''}. You can keep watching.</div>`
+    : missed > 0 && !over ? `<div class="card warn">You missed ${missed} turn${missed > 1 ? 's' : ''}. A bot played ${missed > 1 ? 'them' : 'it'} for you. At ${v.maxMissed} missed turns in a row you go bankrupt. Act on your turn to reset the count.</div>` : '';
+  $('root').innerHTML = `<div class="app">
+    <div class="topbar"><span class="brand">Double Down</span><span class="chip">Room ${esc(O.code)}</span><span class="chip you" style="--pc:${PCOL[me]}">You: ${esc(meP.name)}</span><span class="chip" id="cd" aria-live="off"></span><span class="sp"></span><span class="hint" id="net" style="margin:0"></span>
+      <button class="btn" id="rules">Rules</button><button class="btn" id="newg">Leave</button></div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : me, pend ? pend.pid : -1)}</div>
+    <div class="side">${warn}${over ? endHTML(S) : mine ? decideHTML(S, pend) : pend ? waitHTML(S, pend, v) : ''}${inspect !== null ? inspectHTML(S, me, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, me, over)}</div></div>`;
+  $('rules').onclick = () => { showRules = true; renderModal(); };
+  $('newg').onclick = () => { if (over || confirm('Leave this game? Your seat will be played by a bot, and you go bankrupt after three missed turns.')) leaveOnline('', over); };
+  document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; err = ''; act({ op: 'act', answer: b.dataset.o, n: v.n }); });
+  document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; renderOnline(); });
+  const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; renderOnline(); };
+  const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const pa = $('again'); if (pa) pa.onclick = () => leaveOnline('', true);
+  tickCountdown();
+}
+function tickCountdown() {
+  if (!O || !O.view || !O.view.deadline || !O.view.pending) { const c = $('cd'); if (c) c.textContent = ''; return; }
+  const v = O.view, secs = Math.max(0, Math.round((v.deadline - (Date.now() + O.off)) / 1000));
+  const mine = v.pending.type !== 'wait', who = v.S.players[v.pending.pid].name;
+  const t = mine ? `Your move: ${secs}s left, then a bot plays` : `${who}: ${secs}s`;
+  const c = $('cd'); if (c) c.textContent = t; const c2 = $('cd2'); if (c2) c2.textContent = secs > 0 ? `If ${who} does not act in ${secs}s a bot plays for them.` : 'Waiting for the server to apply the timeout...';
+}
+
+// opened from an invite link or after a reload: go straight back into the room if this device already has a seat
+(function () {
+  const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5), have = q && store.get('dd-room-' + q);
+  if (have) { const s = JSON.parse(have); enter(q, s.token, s.seat); } else renderSetup();
+})();
 })();
 </script>
 </body>

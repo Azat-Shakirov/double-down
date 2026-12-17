@@ -159,7 +159,10 @@ const OPS = {
     let room = await load(store, b.code);
     if (seatOf(room, b.token) < 0) fail(401, 'You are not in this room (anymore).');
     const stale = now - room.seats[seatOf(room, b.token)].lastSeen > T.seenWrite;
-    if (room.phase === 'playing' || stale) {           // lazily apply timeouts and presence; best-effort
+    // Dry run on a copy: only when a timeout would fire (or presence is stale) do we pay for a second read and a write.
+    const probe = JSON.parse(JSON.stringify(room));
+    const wouldTick = room.phase === 'playing' && tickRoom(probe, now);
+    if (wouldTick || stale) {
       try {
         const r = await update(store, room.code, (rm, ctx) => {
           const s = seatOf(rm, b.token); if (s < 0) fail(401, 'You are not in this room (anymore).');

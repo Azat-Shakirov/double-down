@@ -11,6 +11,10 @@ Rules engine and balance simulations for **Double Down**, a Monopoly-like board 
 | `config/` | Tuned parameter sets, `recommended.json`, round-number `property_table.csv` |
 | `tests/balance.test.js` | Regression tests that encode the design targets (`npm test`, about 1 minute) |
 | `tests/report.js` | Human-readable report for a config (`npm run report`) |
+| `src/room.js` | Online rooms: lobby, per-player views, idle-player rule (store-agnostic) |
+| `src/store.js` | Room storage: in-memory (local/tests) or Upstash Redis over REST |
+| `api/room.js` | Vercel serverless function, one POST endpoint `/api/room` |
+| `server/local.js` | Local server for `demo/` plus the same API (`npm run serve`) |
 | `docs/RESULTS.md` | Findings log, newest first |
 
 ## Commands
@@ -31,7 +35,7 @@ Add a `test(...)` block to `tests/balance.test.js` (or a new `tests/*.test.js`; 
 
 ## Playable demo
 
-`demo/index.html` is a single self-contained page (one human against 1 to 3 bots; the engine still supports several humans). It is built from the engine:
+`demo/index.html` is a single self-contained page: 2 to 6 seats, any mix of humans (hot-seat on one device) and bots, or online rooms (below). It is built from the engine:
 
 ```
 npm run build:demo     # inlines src/engine.js into demo/template.html -> demo/index.html
@@ -40,3 +44,26 @@ npm run build:demo     # inlines src/engine.js into demo/template.html -> demo/i
 How it works: the game is event-sourced. Human choices are stored as a list of answers and every click re-runs the whole seeded game from the start (`replay()` in `src/engine.js`). That makes Undo free (drop the last answer) and keeps bots deterministic. Offices are hidden from other players, so claiming office rent is a bluff the payer can challenge.
 
 Tests: `npm test` runs the balance suite (`tests/balance.test.js`) and the interactive suite (`tests/replay.test.js`).
+
+## Online play (several devices)
+
+Players open the site, one creates a room, the others join with the five-letter code or the invite link. The host picks 2 to 6 seats; empty seats play as bots.
+
+How it works
+- **The server is the referee.** The game state lives in one Redis key per room: the seed (server-side only) and the list of answers. Every request replays the game with `replay()` and sends each player only what they may see (`sanitize()` in `src/room.js`): other players' offices and private log lines, the seed and the answers never leave the server. Everything is revealed when the game ends.
+- **Polling, no websockets.** Clients poll `POST /api/room {op:"state", v}` about every 1.5 s (3 s on their own turn); an unchanged room answers with a tiny `unchanged` reply. Vercel functions cannot hold connections open, and polling keeps the free tier enough.
+- **Safe concurrent writes.** Each room has a revision counter; a write only succeeds if the revision is unchanged (a Lua compare-and-set in Redis). Two players acting in the same instant cannot overwrite each other; the loser re-reads and retries. A stale click (screen out of date) is ignored.
+- **Players who disappear.** A decision that nobody makes for 90 s (45 s off-turn) is answered by a bot (`'auto'` answer in the engine). Seats that look away (tab closed, or a missed turn) are timed out after 30 s / 8 s. Missing a turn counts one strike against the seat; any real action resets the count; **3 missed turns in a row = bankrupt, properties go back to the bank** (`'forfeit'` answer). Timeouts are applied lazily by whoever polls next, so nothing runs while the whole table is gone.
+- **Joining.** Names (max 14 chars) are cleaned and made unique. The token that proves who you are is random, stored on the device (`localStorage`) and only its SHA-256 hash is stored on the server, so a reload or a closed tab rejoins the same seat.
+- Rooms expire 24 h after the last write.
+
+### Deploying the online mode on Vercel (one-time, about 5 minutes)
+
+The page alone (static) works without any of this; only rooms need Redis.
+
+1. In the Vercel dashboard open the project, then **Storage** (or **Marketplace**) and add **Upstash for Redis** (free plan). Create the database in a region close to your players and **connect it to this project** (all environments).
+2. Connecting it adds environment variables to the project automatically (`KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`). `src/store.js` accepts either pair. Do not copy these values into the repository.
+3. **Redeploy** (Deployments, latest, Redeploy) so the function sees the variables. Open the site, press *Create room*; if it says online play is not set up, the variables are missing.
+4. Free-tier budget: a poll costs 1 Redis command (a few more when a timeout or presence update writes). Six players polling every 1.5 s is about 240 commands per minute, roughly 15,000 per hour of play, so a 500,000-command monthly allowance (check the current Upstash free plan) covers on the order of 30 hours of six-player games. Lengthen the poll interval in `demo/template.html` (`poll()`) if you need more.
+
+Local test without Redis: `npm run build:demo && npm run serve` (in-memory store, http://localhost:3000). Several browser windows from the same machine can play together if you use a private window per player (the seat token lives in `localStorage`).
