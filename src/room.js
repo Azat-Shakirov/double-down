@@ -72,7 +72,7 @@ function sanitize(S, seat, over) {
   const players = S.players.map((p) => ({ id: p.id, name: p.name, cls: p.cls, cash: p.cash, pos: p.pos, prison: p.prison, bankrupt: p.bankrupt,
     passes: p.passes, human: p.human, govRounds: p.govRounds }));
   const out = { round: S.round, cfg: { rounds: S.cfg.rounds, strikeLimit: S.cfg.strikeLimit }, players, owner: S.owner, level, gov: S.gov, strikes: S.strikes,
-    policies: S.policies, log: tail, logOff: filtered.length - tail.length, stats: { caught: 0, strikes: 0, taxIncome: S.stats.taxIncome } };
+    policies: S.policies, last: S.last || null, log: tail, logOff: filtered.length - tail.length, stats: { caught: 0, strikes: 0, taxIncome: S.stats.taxIncome } };
   if (over) { out.stats = S.stats; out.result = S.result; }
   return out;
 }
@@ -80,7 +80,8 @@ function deadlineFor(room, pending, now) {
   const s = room.seats[pending.pid];
   const away = s.missed > 0 || now - s.lastSeen > T.presence;
   const own = pending.type === 'turn';
-  return room.pendingSince + (own ? (away ? T.turnAway : T.turn) : (away ? T.otherAway : T.other));
+  const base = pending.timer ? pending.timer * 1000 : (own ? T.turn : T.other);      // rent claims (30 s) and disputes (20 s) carry their own timer
+  return room.pendingSince + (away ? Math.min(base, own ? T.turnAway : T.otherAway) : base);
 }
 function viewFor(room, seat, now) {
   const base = { ok: true, v: room.v, now, code: room.code, phase: room.phase, seat, host: seat === room.host, hostSeat: room.host,
@@ -92,8 +93,8 @@ function viewFor(room, seat, now) {
   if (g.pending) {
     const p = g.pending;
     base.deadline = deadlineFor(room, p, now);
-    base.pending = p.pid === seat ? { type: p.type, pid: p.pid, prompt: p.prompt, tile: p.tile, owed: p.owed, claim: p.claim, card: p.card, options: p.options }
-      : { type: 'wait', pid: p.pid, prompt: 'Waiting for ' + room.seats[p.pid].name + '.', options: [] };
+    base.pending = p.pid === seat ? { type: p.type, pid: p.pid, prompt: p.prompt, tile: p.tile, owed: p.owed, claim: p.claim, card: p.card, options: p.options, timer: p.timer }
+      : { type: 'wait', pid: p.pid, prompt: 'Waiting for ' + room.seats[p.pid].name + '.', options: [], timer: p.timer, tile: p.tile };
     base.pendingType = p.type;
   }
   return base;
@@ -250,7 +251,7 @@ const OPS = {
       const { pending } = game(room);
       if (b.n !== room.answers.length || !pending || pending.pid !== me) return { stale: true };          // screen was out of date
       const id = String(b.answer);
-      if (!pending.options.some((o) => o.id === id)) fail(400, 'That option is not available.');
+      if (!E.validAnswer(pending, id)) fail(400, 'That option is not available.');
       room.answers.push(id); room.pendingSince = now;
       const s = room.seats[me]; s.missed = 0; s.autoTurn = false; s.lastSeen = now;
       tickRoom(room, now);

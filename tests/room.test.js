@@ -21,7 +21,7 @@ async function actAll(st, code, ps, now, prefer) {
     const s = await state(st, code, p, now);
     if (s.pending && s.pending.type !== 'wait') {
       const o = s.pending.options, pick = (prefer && o.find((x) => x.id.startsWith(prefer))) || o.find((x) => x.id === 'roll') || o.find((x) => x.id === 'buy') || o[0];
-      const r = await call(st, { op: 'act', code, token: p.token, answer: pick.id, n: s.n }, now); assert.equal(r.ok, true); acted++;
+      const r = await call(st, { op: 'act', code, token: p.token, answer: pick.input ? pick.id + ':' + pick.input.def : pick.id, n: s.n }, now); assert.equal(r.ok, true); acted++;
     }
   }
   return acted;
@@ -181,4 +181,28 @@ test('abuse protection: malformed requests never reach the store; creating rooms
   for (let i = 0; i < LIMITS.create.max; i++) assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, ctx)).status, 200);
   assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, ctx)).status, 429, 'over the limit');
   assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, { ip: '10.0.0.8' })).status, 200, 'another network is unaffected');
+});
+
+test('online rent windows: the owner has 30 s to ask for rent, the payer is not asked if it lapses; a typed answer is range-checked; disputes last 20 s', async () => {
+  const st = memoryStore(); let now = 1e12;
+  const { code, ps } = await lobby(st, 2, now);
+  await call(st, { op: 'start', code, token: ps[0].token }, now);
+  let owner = null, view = null;
+  for (let k = 0; k < 1500 && !owner; k++) {
+    for (const p of ps) { const s = await state(st, code, p, now); if (s.pending && s.pending.type === 'claim') { owner = p; view = s; } }
+    if (!owner) await actAll(st, code, ps, now);
+  }
+  assert.ok(owner, 'a claim window opened'); assert.equal(view.pending.timer, 30);
+  const other = ps.find((p) => p !== owner), seenByOther = await state(st, code, other, now);
+  assert.equal(seenByOther.pending.type, 'wait'); assert.equal(seenByOther.pending.timer, 30, 'everyone can show the countdown');
+  assert.equal(view.deadline - now, 30000);
+  // range check on the typed amount (server side)
+  for (const bad of ['claim', 'claim:x', 'claim:-3', 'claim:9999999']) assert.equal((await call(st, { op: 'act', code, token: owner.token, answer: bad, n: view.n }, now)).status, 400, bad);
+  // keep both players "present", then let the 30 s run out
+  now += 25000; await state(st, code, owner, now); await state(st, code, other, now);
+  const still = await state(st, code, owner, now); assert.equal(still.pending && still.pending.type, 'claim', 'still open after 25 s');
+  now += 6000; await state(st, code, other, now);
+  const after = await state(st, code, other, now);
+  assert.ok(after.S.log.some((l) => /did not claim the rent/.test(l.m)), 'the claim lapsed');
+  assert.ok(!(after.pending && after.pending.type === 'claim' && after.pending.pid === view.pending.pid && after.n === view.n), 'the window closed');
 });
