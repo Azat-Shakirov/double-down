@@ -28,8 +28,7 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 </head>
 <body>
 <style>
-.app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; align-items: start; }
-@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; max-width: 1500px; margin: 0 auto; padding: 10px 16px 24px; align-items: start; }
 .topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .topbar .brand { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 28px; letter-spacing: -.3px; }
 .topbar .sp { flex: 1; }
@@ -50,7 +49,8 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 
 <style>
 /* ---- board: 1em = 1% of the board width; every size below is in em so the whole board scales as one picture ---- */
-.bw { container-type: inline-size; width: 100%; max-width: 880px; margin: 0 auto; }
+/* the board is as large as fits the window, so the whole board and the action box are visible together without scrolling */
+.bw { container-type: inline-size; width: min(100%, max(440px, calc(100vh - 195px)), 920px); margin: 0 auto; }
 .board { font-size: 1cqw; position: relative; aspect-ratio: 1; width: 100%; background: var(--board); border-radius: 1em; padding: 2.7em; display: grid; border: 1px solid var(--line);
   grid-template-columns: 1.38fr repeat(9, 1fr) 1.38fr; grid-template-rows: 1.38fr repeat(9, 1fr) 1.38fr; gap: .65em; user-select: none; }
 .tile { position: relative; container-type: size; cursor: pointer; min-width: 0; min-height: 0; }
@@ -90,7 +90,21 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 </style>
 <style>
 /* ---- right column ---- */
+@media (min-width: 981px) { .side { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; padding-right: 2px; scrollbar-width: thin; } }
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* narrow screens: the board first, the decision card pinned to the bottom of the window */
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .app > .bw { order: 1; width: 100%; }
+  .side > .decide { order: 2; position: sticky; bottom: 6px; z-index: 6; max-height: 46vh; overflow-y: auto; box-shadow: 0 -6px 18px rgba(0,0,0,.45); } }
+.opt.inp { cursor: default; flex-wrap: wrap; align-items: center; } .opt.inp:hover { background: #f4efe0; color: var(--goldink); }
+.opt.inp label { flex: 1 1 100%; } .opt.inp input { flex: 1 1 90px; min-width: 0; font: inherit; font-weight: 800; font-size: 18px; padding: 6px 9px; border-radius: 9px; border: 2px solid var(--goldink); background: #fff; color: var(--goldink); }
+.opt.inp button { font: inherit; font-weight: 800; padding: 7px 16px; border-radius: 9px; border: 0; background: var(--goldink); color: var(--gold); cursor: pointer; }
+.lastp { position: absolute; left: 23%; top: 35.2%; width: 54%; height: 30.6%; border-radius: 2.2em; background: #22242a; border: .4em solid #4a4d57; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .6em; padding: 1.2em 2em; overflow: hidden; }
+.lastp .who { font-size: 3.1em; font-weight: 800; line-height: 1.1; font-family: var(--display); font-variation-settings: 'SOFT' 100; }
+.lastp .where { font-size: 2.5em; font-weight: 600; line-height: 1.15; color: #d9d6cb; } .lastp .where em { font-style: normal; color: var(--gold); }
+.lastp .ev { font-size: 1.9em; line-height: 1.2; color: #a9a79d; max-height: 7.4em; overflow: hidden; }
+.lastp .ev div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lastp .tm { margin-top: .3em; font-size: 2.3em; font-weight: 800; color: var(--gold); border-top: .15em solid #4a4d57; padding-top: .45em; width: 100%; }
+.lastp .tm.urgent { color: #e08a7e; }
 .card { background: var(--board); color: var(--text); border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
 .card h3 { font-size: 17px; margin-bottom: 8px; color: var(--text); }
 .decide { background: var(--gold); color: var(--goldink); border-color: var(--gold); }
@@ -195,22 +209,34 @@ function autoPick(S, req) {
     case 'strike': return 'no';
     case 'sell': return 'decline';
     case 'audit': return 'accept';
-    case 'claim': return 'honest';
+    case 'claim': return 'none';                 // the claim window ran out: nobody collects
     case 'respond': return 'pay';
     default: return has('payout') ? 'payout' : req.options[0].id;
   }
 }
+// An option may carry `input: {min, max, def}`: the answer is then "<id>:<whole number>" (e.g. "claim:35") with the number in range.
+function validAnswer(req, a) {
+  a = String(a);
+  for (const o of req.options) {
+    if (o.input) { if (a.startsWith(o.id + ':')) { const n = a.slice(o.id.length + 1); if (/^\d{1,6}$/.test(n) && +n >= o.input.min && +n <= o.input.max) return true; } }
+    else if (o.id === a) return true;
+  }
+  return false;
+}
+const typed = (a) => +a.slice(a.indexOf(':') + 1);
+// seconds the claimant / disputer get in the interactive game (the UI and the online server both enforce them)
+const CLAIM_SECS = 30, AUDIT_SECS = 20;
 function ask(S, req) {
   if (S.ai < S.answers.length) {
     let a = S.answers[S.ai];
     if (a === 'auto') { a = autoPick(S, req); if (S.log && req.type === 'turn') L(S, req.pid, S.players[req.pid].name + ' is away: a bot plays this turn'); }
     else if (a === 'forfeit') { if (req.type !== 'turn') throw new Error('forfeit is only legal on a turn'); }
-    else if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
+    else if (!validAnswer(req, a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
     S.ai++; return a;
   }
   throw new NeedInput(req);
 }
-const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv }); };
+const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv, k: S.rollNo || 0 }); };
 const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
 
 // ---------------------------------------------------------------- board (read from the image, clockwise from Start)
@@ -529,33 +555,36 @@ function settleHuman(S, payer, owner, amt) {
     pay(S, cheater, fine, victim);
     if (cheater.id === S.gov && S.gov === cheater.id && !cheater.bankrupt) giveStrike(S);
   };
-  // 1) the owner states a claim
+  // 1) the owner states a claim. A human owner has to ask for the rent (CLAIM_SECS); not asking means no rent. The amount is typed:
+  //    claiming more than the true rent is the cheat, and it can be challenged.
   const canOffice = t.t === 'prop' && S.level[i] === 0 && hasSet(S, owner.id, t.g);
   const officeClaim = canOffice ? Math.max(amt + 5, Math.round(S.cfg.rentTable[i].office * S.mods.rentG[t.g])) : 0;
   const passClaim = amt + r5(amt * c.inflate);
   let claim = amt, kind = 'honest';
   if (owner.human) {
-    const opts = [{ id: 'honest', label: 'Claim the rent: $' + amt }];
-    if (canOffice) opts.push({ id: 'office', label: 'Claim $' + officeClaim + ' (pretend you have an office)', risky: true });
+    const opts = [{ id: 'claim', label: 'Claim rent', input: { min: 0, max: Math.max(999, amt * 3), def: amt } }];
     if (owner.passes.includes('overcharge')) opts.push({ id: 'pass', label: 'Use your Overcharge card: claim $' + passClaim + ' with no risk' });
-    if (opts.length > 1) {
-      const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. What do you charge?', tile: i, owed: amt, options: opts });
-      if (a === 'office') { claim = officeClaim; kind = 'office'; } else if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
-    }
+    opts.push({ id: 'none', label: 'Let it go: collect nothing' });
+    const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. Ask for the rent before the timer runs out.', tile: i, owed: amt, options: opts, timer: CLAIM_SECS });
+    if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
+    else if (a === 'none' || typed(a) === 0) { L(S, owner.id, owner.name + ' did not claim the rent: ' + payer.name + ' pays nothing for ' + t.name); return; }
+    else { claim = typed(a); if (claim > amt) { kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; } }
+    L(S, owner.id, owner.name + ' claims $' + claim + ' from ' + payer.name + ' for ' + t.name);
   } else {
     const [or, og] = cheatRates(S, owner), rate = S.gov === owner.id ? og : or;
     if (amt >= c.passMinAmt && owner.passes.includes('overcharge')) { takePass(owner, 'overcharge'); st.passUsed++; claim = passClaim; kind = 'pass'; }
     else if (canOffice && rate > 0 && S.R() < rate) { claim = officeClaim; kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; }
   }
-  // 2) the payer responds: pay, challenge, or underpay
-  let action = 'pay';
+  // 2) the payer responds: pay, challenge, or pay a different amount (typed)
+  let action = 'pay', typedPaid = null;
   const lie = claim > amt;
   if (payer.human) {
-    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
     const under = Math.max(0, claim - r5(claim * c.inflate));
-    if (claim >= 20) opts.push({ id: 'underpay', label: 'Underpay: hand over only $' + under, risky: true });
+    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'paycustom', label: 'Pay a different amount', input: { min: 0, max: claim, def: claim }, risky: true },
+      { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
     if (payer.passes.includes('underpay') && claim >= 20) opts.push({ id: 'passunder', label: 'Use your Underpay card: pay only $' + under + ' with no risk' });
     action = ask(S, { type: 'respond', pid: payer.id, prompt: owner.name + ' claims $' + claim + ' rent for ' + t.name + '.', tile: i, claim, options: opts });
+    if (action.startsWith('paycustom:')) { typedPaid = typed(action); action = typedPaid >= claim ? 'pay' : 'underpay'; }
   } else {
     const [pr, pg] = cheatRates(S, payer), rate = S.gov === payer.id ? pg : pr;
     if (claim >= c.passMinAmt && payer.passes.includes('underpay')) action = 'passunder';
@@ -581,13 +610,13 @@ function settleHuman(S, payer, owner, amt) {
   }
   if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
   if (action === 'passunder') { takePass(payer, 'underpay'); st.passUsed++; }
-  const paid = Math.max(0, claim - r5(claim * c.inflate));
+  const paid = typedPaid != null ? typedPaid : Math.max(0, claim - r5(claim * c.inflate));
   if (action === 'underpay') st.cheatTries++;
   // underpaid: the owner may challenge
   const short = amt - paid;
   if (action === 'underpay' && short > 0) {
     let go;
-    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }] }) === 'challenge';
+    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }], timer: AUDIT_SECS }) === 'challenge';
     else go = S.R() < Math.min(1, c.vigilance * S.mods.catchMult);
     if (go) { L(S, owner.id, owner.name + ' challenges ' + payer.name + ' for underpaying'); if (!pay(S, payer, amt, owner)) return; caught(payer, owner, short); return; }
   }
@@ -692,7 +721,7 @@ function strikeOrNot(S, p) {
 function land(S, p) {
   if (S.over || p.bankrupt) return;
   const t = TILES[p.pos], c = S.cfg;
-  if (S.log) L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos));
+  if (S.log) { if (S.last && S.last.pid === p.id) S.last.tile = p.pos; L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos)); }
   switch (t.t) {
     case 'start':
       if (S.gov < 0) becomeGov(S, p); else if (S.gov !== p.id) strikeOrNot(S, p);
@@ -805,6 +834,7 @@ function turnHuman(S, p) {
   for (;;) {
     if (S.over || p.bankrupt) return;
     const [total, dbl] = roll(S);
+    S.rollNo = (S.rollNo || 0) + 1; S.last = { pid: p.id, total, dbl, k: S.rollNo, tile: -1 };
     L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
     if (p.prison > 0) {
       const fine = Math.round(c.prisonFine * S.mods.prisonMult);
@@ -832,7 +862,7 @@ function turn(S, p) {
   for (;;) {
     if (S.over || p.bankrupt) return;
     const [total, dbl] = roll(S);
-    if (S.log) L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
+    if (S.log) { S.rollNo = (S.rollNo || 0) + 1; S.last = { pid: p.id, total, dbl, k: S.rollNo, tile: -1 }; L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : '')); }
     if (p.prison > 0) {
       const fine = Math.round(S.cfg.prisonFine * S.mods.prisonMult);
       if (dbl) { p.prison = 0; move(S, p, total); return; }
@@ -908,7 +938,7 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { validAnswer, CLAIM_SECS, AUDIT_SECS, policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
 
 return module.exports; })();
 const STATES = {"Oregon":"M16.9 17.7L17.8 17.6L18.9 19.4L21.7 18.8L24.0 20.4L24.9 22.2L25.5 26.9L30.9 28.6L35.8 26.1L38.9 25.8L41.0 26.1L42.3 26.6L42.7 27.6L43.9 26.9L45.8 27.1L48.6 25.5L50.3 26.3L53.2 25.8L55.9 24.3L59.1 23.8L60.2 22.8L61.1 23.1L65.0 22.7L66.6 21.7L89.1 21.7L90.8 24.4L91.5 24.4L93.2 25.6L94.0 27.7L91.7 32.0L91.1 34.7L89.8 36.5L89.6 38.8L88.9 40.0L87.7 40.7L86.4 44.0L85.7 44.6L85.5 46.0L86.1 46.9L85.8 47.6L86.3 48.0L87.1 47.7L87.7 48.5L88.5 48.3L89.3 49.6L88.4 50.7L88.8 52.2L87.9 54.9L87.9 82.3L9.7 82.3L8.9 81.6L8.3 80.9L7.4 77.2L7.8 73.7L7.5 72.3L6.4 71.1L6.0 69.5L7.1 67.1L7.9 63.0L7.6 62.5L9.2 59.5L10.4 53.3L11.2 40.3L12.4 32.6L12.7 26.8L12.1 22.5L12.7 22.0L12.8 20.6L12.0 18.1L13.6 19.3L13.5 18.8L14.7 18.4L15.1 18.8Z","Washington":"M28.1 34.2L29.3 31.3L30.2 31.4L30.2 32.1L31.1 33.0L29.8 33.1L28.7 34.1L28.8 34.4L29.7 34.3L30.2 34.8L30.7 37.7L30.8 36.3L32.5 37.4L32.8 38.7L32.5 39.5L31.9 39.4L31.5 38.1L30.6 38.5L30.7 38.1L29.9 37.4L29.8 35.3L29.1 35.4ZM23.2 28.1L24.3 27.6L25.0 28.5L25.7 28.6L24.9 27.6L26.4 26.1L28.4 27.0L27.7 27.7L28.1 28.6L27.6 29.8L27.7 30.8L26.9 31.0L26.3 30.3L25.1 30.3L23.8 29.4ZM92.7 21.4L92.3 65.1L94.0 68.4L93.3 69.7L94.0 71.2L70.7 71.1L69.1 72.2L65.1 72.7L64.1 72.4L63.0 73.5L59.7 74.0L56.9 75.7L53.8 76.2L52.1 75.3L49.2 77.1L47.3 76.9L46.0 77.6L45.6 76.6L44.2 76.0L43.5 76.2L42.0 75.7L39.7 76.2L38.9 76.0L33.8 78.7L29.5 77.6L28.2 76.8L27.6 71.8L26.6 69.7L24.2 68.0L21.4 68.7L20.2 66.7L18.0 66.7L17.4 66.1L15.7 67.1L14.0 65.9L13.4 66.7L13.5 60.6L14.0 61.5L14.1 64.8L14.8 64.8L14.4 62.9L14.9 63.4L15.5 62.2L14.7 60.6L16.1 59.2L15.5 58.7L14.5 59.1L14.6 59.4L14.0 59.4L13.2 58.7L12.7 56.1L13.0 56.0L13.3 56.7L15.8 55.4L14.0 54.7L14.0 54.0L12.9 53.8L12.5 54.2L12.9 55.5L12.2 55.8L12.2 52.3L11.6 49.8L10.6 48.6L9.5 42.3L8.7 41.0L7.2 39.8L6.7 38.2L6.0 35.2L6.8 32.4L6.2 31.5L14.5 35.2L17.6 35.2L18.8 35.7L22.7 36.0L24.0 35.0L25.1 36.6L26.4 36.4L26.9 38.0L27.5 37.2L26.9 36.1L28.2 35.6L28.3 36.0L27.7 36.5L28.1 37.2L28.9 36.2L29.2 37.7L28.6 37.8L29.9 39.8L28.9 40.1L28.0 42.9L27.4 43.0L27.6 41.1L24.3 46.9L23.8 48.6L25.2 48.7L26.5 48.1L26.6 47.5L24.9 48.4L24.2 48.0L25.9 44.8L28.3 43.4L29.1 41.3L30.3 40.3L30.0 38.9L30.8 39.5L31.4 42.2L30.5 42.2L31.2 44.0L31.2 44.8L30.6 45.3L30.6 45.8L31.2 46.1L30.3 49.1L30.6 49.8L30.0 50.9L28.9 49.8L29.2 48.4L28.6 49.0L28.3 49.9L29.6 51.1L28.7 52.4L27.3 50.3L27.8 48.9L27.5 48.5L27.1 50.0L27.1 51.8L27.6 51.6L28.1 52.5L29.2 52.8L30.1 51.6L30.8 49.3L31.8 50.1L32.0 49.2L33.1 48.7L32.0 45.0L32.9 44.4L31.9 43.6L32.6 42.4L32.3 41.1L32.9 40.5L33.3 38.8L34.2 38.4L34.2 37.4L32.7 35.9L32.3 34.1L31.7 34.1L31.4 34.8L32.5 37.0L31.0 35.7L30.8 33.8L31.5 33.5L32.2 33.8L32.6 33.2L32.2 32.5L31.1 31.9L30.6 30.6L29.4 31.1L29.3 30.0L28.7 30.2L28.9 29.7L29.8 29.3L30.7 30.2L31.5 30.1L31.1 28.6L32.0 28.0L31.1 27.1L31.3 25.5L30.7 25.1L29.6 25.7L30.0 26.4L29.2 25.8L29.5 25.0L28.7 24.8L28.7 23.9L27.9 23.1L28.3 22.8L28.1 22.3L27.6 22.1L28.2 21.3Z","Arkansas":"M6.0 12.3L85.2 12.3L85.3 13.9L86.7 14.7L86.4 17.2L82.2 21.1L81.2 23.2L92.6 23.1L94.0 24.7L94.0 25.5L92.5 25.1L91.9 26.0L93.2 26.7L91.8 27.3L91.2 28.2L90.1 28.7L89.5 28.3L88.6 29.0L89.0 30.3L89.5 30.6L90.3 30.2L90.5 30.9L88.8 31.7L88.9 32.6L89.5 32.8L89.3 33.6L87.9 32.5L87.3 32.7L87.0 33.8L87.6 34.6L86.9 35.9L86.4 34.3L84.9 35.6L84.7 36.4L85.5 36.5L85.6 35.7L86.6 36.4L86.0 38.1L85.0 38.3L85.2 39.1L86.2 39.3L86.6 39.8L85.8 40.6L86.7 41.7L86.1 42.1L85.3 41.7L84.8 42.2L84.2 44.1L82.6 43.8L82.4 44.7L83.5 45.8L83.5 46.6L80.4 48.2L80.1 47.1L79.4 47.1L79.9 50.3L79.0 50.6L78.8 48.9L77.8 50.3L78.2 51.1L79.5 51.1L79.6 51.7L78.7 52.6L78.0 52.3L78.1 51.4L77.5 51.8L77.5 52.9L78.3 54.6L77.5 55.5L77.8 57.1L76.2 58.1L76.2 59.3L75.6 59.3L75.8 58.3L74.6 58.3L74.3 58.8L74.8 59.6L73.1 60.4L72.9 61.8L71.9 61.0L71.3 61.5L72.2 62.3L73.4 62.3L73.6 62.7L72.7 63.3L71.7 62.7L71.0 63.2L71.5 64.2L72.2 64.1L72.4 64.6L71.9 65.7L70.4 65.8L70.8 66.7L70.1 67.0L69.8 66.2L68.8 66.6L68.6 67.1L70.0 67.7L68.9 69.2L69.3 70.2L70.3 70.7L69.7 71.3L67.7 71.0L67.6 72.1L68.2 72.6L69.1 72.3L69.6 73.3L68.8 73.6L67.3 72.5L66.3 72.8L66.1 73.4L67.7 74.3L67.8 74.9L66.1 75.7L66.9 76.8L66.0 78.3L67.1 78.0L67.1 77.1L68.0 77.6L67.7 78.6L66.4 79.1L67.1 79.6L68.2 79.3L68.8 78.0L69.1 78.6L67.7 80.2L67.7 81.4L68.4 82.7L68.6 81.9L69.2 81.6L69.4 82.1L68.5 83.0L68.5 84.9L66.9 84.7L66.6 85.5L68.0 86.6L67.2 87.7L16.2 87.4L16.2 75.9L15.2 75.5L14.8 75.9L13.7 75.0L13.0 75.9L11.7 75.4L11.5 75.9L11.0 75.6L10.6 76.1L10.0 75.9L10.1 75.2L8.9 74.9L8.9 73.9L8.4 74.0L9.3 36.1Z","Oklahoma":"M6.0 28.7L92.1 28.7L92.1 35.0L94.0 48.9L93.4 71.0L93.1 71.3L92.4 70.5L91.2 70.4L90.5 69.6L89.5 69.7L88.5 68.2L87.7 68.2L85.8 67.0L85.2 68.0L82.6 68.0L82.0 67.3L79.6 68.6L78.6 67.9L78.5 68.2L76.4 68.5L76.1 69.5L74.9 69.4L74.6 70.3L74.2 70.3L73.5 69.3L72.7 69.3L72.4 68.7L71.4 68.4L71.9 67.8L71.0 67.6L70.7 68.6L70.0 68.6L69.9 68.2L68.8 68.1L68.4 67.0L67.7 67.1L67.8 67.9L67.2 68.5L66.7 68.3L67.1 68.8L66.4 70.0L65.5 68.9L65.9 68.5L65.5 67.5L65.0 68.2L64.2 68.1L63.8 68.7L63.1 68.7L62.9 67.7L61.9 67.8L60.9 66.6L59.1 68.3L57.7 68.0L57.9 66.6L56.5 66.4L56.3 64.5L55.6 65.0L53.6 64.5L53.1 65.4L52.4 65.7L50.7 64.4L49.5 64.8L47.2 63.7L45.1 63.8L44.4 61.4L43.2 60.7L43.0 61.7L41.8 61.3L41.2 61.2L40.9 61.8L39.8 61.6L37.6 59.2L36.8 59.4L36.8 35.0L6.0 35.0Z","Texas":"M30.4 8.2L50.6 8.3L50.6 23.4L51.0 23.3L52.5 24.8L54.6 24.9L54.7 24.3L55.5 24.7L56.0 26.1L57.3 26.1L58.8 26.8L59.6 26.5L60.7 27.3L61.5 26.6L62.8 26.9L63.2 26.6L63.4 27.8L64.3 27.9L64.2 28.8L65.1 28.9L66.3 27.9L66.9 28.6L67.6 28.6L67.7 29.2L69.2 28.5L69.8 30.1L70.3 29.3L70.1 29.0L71.2 28.2L71.4 28.9L72.2 29.2L72.8 28.6L73.4 28.7L73.1 29.0L74.5 29.6L74.9 30.2L75.4 29.7L76.2 29.7L76.4 29.1L77.8 28.7L78.5 29.1L80.0 28.3L80.5 28.8L82.1 28.8L82.5 28.1L84.3 28.9L84.9 29.8L85.6 29.8L87.3 30.8L87.7 30.6L88.1 31.3L89.5 31.0L90.5 31.3L90.5 43.6L92.0 45.3L91.8 46.6L92.5 47.2L93.4 50.0L93.9 49.9L94.0 51.1L93.8 52.7L92.5 54.9L92.8 58.7L91.2 60.8L91.9 61.7L89.9 61.9L85.9 64.1L85.5 64.1L86.3 63.3L87.5 62.9L87.1 62.5L85.6 62.7L86.1 61.6L85.7 60.9L85.0 61.7L84.4 61.5L83.9 62.6L84.7 63.1L84.8 64.6L83.0 65.5L83.0 66.1L85.2 64.3L85.9 64.4L81.5 68.1L75.1 71.6L70.6 75.6L68.7 79.3L68.2 81.5L68.3 84.3L69.6 89.9L68.8 86.3L68.2 86.1L68.6 86.0L68.0 83.5L68.2 79.9L70.1 75.5L71.2 74.1L74.4 72.1L74.5 71.7L72.8 72.4L72.2 71.6L72.0 73.1L71.1 73.9L70.4 73.4L69.6 73.8L69.2 74.2L70.3 74.0L70.5 74.5L69.4 76.2L67.3 75.7L69.0 77.2L67.9 80.2L67.2 80.5L67.2 79.8L66.4 80.5L67.8 80.6L67.7 85.7L68.8 88.4L68.6 89.3L69.6 90.0L69.7 90.9L68.3 91.1L68.2 91.8L67.2 91.4L66.3 90.3L62.6 90.1L60.8 88.8L59.6 88.7L58.6 87.7L56.7 87.4L55.5 83.9L54.3 82.5L54.3 80.7L53.7 80.2L53.8 78.2L51.4 76.4L51.0 75.0L48.6 72.6L48.3 70.9L47.2 69.7L45.2 65.1L43.5 63.4L42.1 62.9L42.2 62.1L41.9 62.5L41.1 61.1L36.8 60.9L35.1 60.1L34.6 61.0L32.7 61.2L31.7 62.9L31.2 65.4L30.5 65.6L29.7 67.1L28.6 67.1L25.1 65.0L23.5 64.5L20.3 62.0L19.2 59.8L19.0 57.3L18.0 56.1L17.5 54.4L14.4 52.5L10.6 48.5L9.0 47.7L7.8 45.6L6.1 44.6L6.2 43.5L30.0 43.5Z","Indiana":"M31.6 7.2L32.6 7.9L33.3 7.6L33.7 7.8L33.4 8.6L36.8 9.0L43.5 6.0L77.7 6.0L77.5 64.6L76.2 65.8L77.3 67.7L76.6 68.5L76.8 69.2L77.8 69.3L78.1 69.8L77.3 70.6L77.7 71.5L74.8 71.8L71.8 73.7L70.7 73.5L70.1 72.7L67.5 72.7L66.8 73.3L67.4 77.0L66.0 78.6L64.2 79.3L63.0 82.3L61.8 83.1L61.0 82.6L60.4 82.9L59.0 85.4L58.8 88.4L56.9 89.2L56.7 89.9L55.9 88.8L54.5 88.7L53.0 87.7L52.9 85.9L51.6 84.7L51.1 84.7L51.9 86.0L50.6 86.6L50.2 86.2L49.6 86.7L50.2 87.1L49.8 87.9L48.7 88.0L48.9 90.5L47.5 90.7L47.4 91.9L46.7 92.4L46.3 92.0L46.6 91.0L46.0 90.8L45.3 91.3L44.7 90.9L44.0 89.2L43.0 89.2L42.1 90.2L40.4 90.7L39.7 91.3L39.4 93.1L38.3 93.7L37.9 92.5L36.8 92.3L34.1 90.4L32.9 90.3L32.0 91.0L30.3 89.6L29.9 90.8L30.6 92.0L29.8 92.8L29.1 92.7L29.0 91.1L26.4 91.7L25.7 90.7L25.2 90.6L24.6 91.4L25.2 93.1L24.5 94.0L22.4 93.4L22.2 92.7L22.9 92.9L21.9 91.1L23.4 91.3L22.5 90.7L23.4 89.5L23.4 88.3L22.9 87.8L24.1 87.5L24.2 86.8L23.5 87.1L24.8 85.7L23.7 83.5L24.3 83.7L24.8 82.4L25.1 83.0L25.6 82.3L26.0 82.9L28.1 79.2L28.0 78.5L29.5 77.7L30.0 74.9L31.3 74.0L32.1 72.6L31.2 70.0L31.8 67.9L30.7 67.1L30.8 65.6L29.8 64.6L29.6 63.2L30.8 62.1L30.2 61.1L30.4 60.0L31.5 59.2Z","Michigan":"M46.1 93.1L48.1 91.3L50.5 86.6L51.8 81.8L51.8 76.1L48.8 68.0L49.8 65.6L49.1 62.1L51.4 58.1L51.9 55.1L51.5 53.4L53.1 52.7L53.6 50.4L54.1 50.6L54.6 49.7L55.8 49.9L57.7 46.7L58.4 46.4L58.5 46.8L57.8 47.2L58.1 48.6L57.3 49.6L57.8 49.4L57.8 50.2L57.3 51.3L57.8 52.4L58.6 49.6L59.0 49.3L58.0 52.5L58.5 52.6L59.8 50.2L60.0 45.6L61.6 44.4L64.4 43.9L62.7 42.8L62.4 41.4L64.1 39.6L63.4 38.9L65.5 39.1L65.7 38.5L68.7 40.4L71.1 40.6L72.6 42.6L73.8 42.6L77.0 44.5L78.0 44.4L79.1 45.6L78.8 45.9L80.2 48.9L78.9 48.3L78.4 48.8L78.6 50.0L79.7 50.8L80.1 53.1L79.6 58.2L78.7 59.1L77.6 59.4L77.2 62.0L76.2 62.3L76.2 62.9L74.4 63.3L73.6 66.2L74.0 67.2L74.6 67.6L74.9 67.2L76.2 68.3L78.2 66.5L78.0 65.9L78.6 64.3L78.8 64.9L79.4 64.6L79.6 64.2L78.9 63.9L79.7 63.9L80.2 63.1L82.2 62.7L83.6 61.8L85.3 62.9L86.2 64.8L87.3 73.3L88.4 76.8L87.3 81.6L85.8 82.9L85.5 81.8L86.4 80.9L85.9 80.6L84.7 81.0L84.9 82.2L84.3 82.2L84.0 82.8L83.8 84.7L82.1 85.6L81.5 86.7L81.5 88.7L78.5 92.5L78.4 93.5L65.4 94.0L65.4 93.1ZM22.8 10.3L28.5 6.7L30.7 6.0L28.4 8.4L25.2 9.8L26.1 10.1L24.0 10.9ZM11.6 28.0L15.4 26.5L17.6 24.6L21.0 24.3L22.8 23.4L23.9 22.3L25.6 22.0L27.0 20.2L29.3 18.8L31.1 16.9L33.1 15.9L36.7 15.7L37.5 16.2L37.6 16.7L35.2 16.9L35.4 17.4L32.6 19.4L32.4 20.3L30.6 22.5L30.1 25.4L31.2 23.9L33.4 22.6L32.1 24.4L34.0 23.2L36.6 23.6L38.7 25.1L39.6 26.9L40.7 27.7L41.0 28.9L43.4 29.0L44.2 28.5L45.5 29.7L46.2 29.7L46.4 29.2L47.3 29.7L47.2 28.3L47.7 28.1L47.8 29.1L48.4 29.4L52.7 26.6L59.0 26.5L61.1 25.5L64.1 25.3L63.3 26.2L63.0 28.5L63.3 29.1L65.5 29.6L67.1 29.1L67.5 30.1L68.6 29.8L69.6 28.8L70.4 29.0L71.0 28.4L71.9 28.5L72.0 32.5L71.1 32.5L70.8 33.3L72.0 33.2L72.9 33.9L72.5 34.4L73.3 35.2L74.4 35.8L74.7 35.3L75.1 35.7L75.4 35.4L74.9 34.3L76.8 34.3L78.2 35.9L77.4 36.9L72.1 36.0L69.6 36.6L66.9 35.0L66.1 36.4L66.4 37.7L66.0 37.9L63.4 35.5L60.6 34.5L58.7 34.4L56.9 36.2L55.0 36.1L54.8 36.8L53.3 36.1L51.3 36.5L50.5 38.5L48.4 39.7L48.1 41.0L47.1 40.2L48.0 38.6L48.4 38.7L48.8 37.2L48.4 37.1L47.8 37.9L46.5 37.6L46.0 39.4L44.8 40.1L44.2 37.9L43.8 39.6L42.8 40.3L41.3 43.5L38.5 47.6L38.7 47.9L38.1 47.8L37.3 46.6L38.1 44.2L37.7 43.9L36.2 44.6L36.0 44.1L36.8 42.5L37.0 41.1L36.5 40.3L36.9 40.1L36.0 39.0L33.5 38.1L34.1 37.5L33.8 36.7L29.9 35.4L28.4 35.8L24.3 33.8L14.5 31.1L13.5 28.9L11.8 28.5Z","Ohio":"M9.8 12.9L35.3 12.0L35.3 12.6L36.8 13.2L37.6 12.8L40.1 14.5L41.8 15.0L45.1 17.4L46.3 16.9L46.4 15.9L46.9 15.6L47.8 16.8L49.1 16.7L49.1 17.5L51.0 19.5L53.6 20.7L62.4 17.4L64.9 18.2L67.6 18.1L76.1 11.4L81.3 9.0L90.5 6.0L90.5 39.0L88.3 39.5L87.7 40.6L89.0 43.3L89.0 46.8L86.9 51.0L86.9 52.2L86.3 52.8L86.0 57.0L85.1 56.7L85.4 58.0L84.7 58.5L84.7 59.7L83.9 60.7L84.6 61.8L84.0 62.3L83.7 64.1L82.6 64.3L77.5 69.7L74.2 70.9L73.8 69.8L72.6 69.4L70.9 71.0L70.7 72.8L68.6 72.6L68.4 73.8L67.2 74.9L67.4 76.9L66.1 77.3L67.0 78.9L66.7 81.2L66.1 80.7L64.7 82.4L64.0 82.0L64.5 81.2L63.7 79.5L63.0 79.5L62.1 78.6L59.9 81.9L59.9 83.3L58.5 84.4L59.4 88.7L59.0 89.4L57.9 89.2L57.1 89.8L56.6 92.9L52.6 94.0L51.4 93.6L51.3 92.6L49.0 90.2L47.6 90.1L46.7 89.3L46.1 87.0L46.3 86.0L45.8 85.3L43.4 86.0L40.9 88.7L38.9 88.7L38.0 89.2L36.9 87.8L34.0 86.7L32.2 87.1L31.3 88.5L29.4 87.9L29.1 86.8L28.1 86.3L27.8 85.6L25.9 84.6L23.7 85.0L21.0 84.1L20.6 82.2L18.9 78.7L16.9 78.0L16.6 76.5L16.1 76.4L15.6 77.0L14.6 76.9L13.7 77.5L10.8 75.7L9.5 76.8Z","Alabama":"M26.5 6.2L66.7 6.4L73.2 45.3L74.2 47.1L74.5 49.5L76.6 53.5L76.1 55.4L77.7 56.5L75.2 58.8L75.2 61.1L73.9 64.3L74.1 66.9L75.2 68.3L75.3 70.2L74.7 74.3L74.3 74.6L74.4 76.3L75.5 77.7L76.0 79.7L35.8 79.8L35.4 82.5L36.8 84.4L38.8 85.7L39.0 86.8L38.2 88.4L38.3 89.3L39.4 90.1L38.4 90.6L38.0 91.9L37.5 92.2L37.9 92.5L32.7 93.9L29.6 93.9L30.6 93.3L31.3 93.7L33.2 93.3L33.4 92.7L31.0 90.6L30.7 89.1L31.2 88.0L31.0 86.8L30.6 86.0L29.5 85.5L28.7 86.2L27.5 92.2L26.7 92.3L26.7 91.7L25.6 91.1L23.5 91.3L22.3 63.3L28.1 8.1L27.2 7.6Z","North Carolina":"M32.3 33.4L47.7 33.9L90.0 33.8L91.2 38.6L93.3 43.1L91.8 40.6L91.4 40.5L90.1 35.5L88.7 34.1L88.2 34.3L88.4 34.9L89.4 35.3L90.6 39.6L89.4 37.5L89.0 37.4L89.1 38.1L89.6 38.5L88.5 38.3L86.8 36.9L88.0 38.6L86.9 39.0L86.1 38.3L86.5 39.4L84.1 38.3L85.7 39.3L82.9 40.4L81.9 40.0L81.5 38.7L81.7 37.1L81.2 38.7L82.0 41.3L88.0 40.6L88.5 41.0L88.0 42.3L88.2 44.6L89.2 41.0L90.5 41.0L91.4 42.7L91.3 45.1L90.9 45.6L89.7 45.7L87.2 48.7L83.8 48.2L82.8 46.5L83.9 46.4L84.1 46.0L82.3 46.5L82.9 48.0L78.5 46.4L79.0 47.3L83.7 48.8L84.0 49.5L83.0 51.5L80.7 53.1L78.9 51.9L78.9 52.6L81.1 53.6L83.8 52.5L83.9 51.8L84.7 53.0L85.3 53.0L85.0 52.2L85.7 52.5L85.8 53.4L84.6 54.4L83.4 56.5L82.8 56.3L82.5 55.3L82.5 56.2L82.0 56.2L83.4 56.9L88.0 51.7L88.3 52.0L84.8 55.3L83.3 57.7L83.2 57.0L81.9 56.4L78.4 56.8L73.2 59.8L70.5 62.8L69.2 66.6L67.0 65.9L63.4 66.6L52.2 55.0L41.0 54.9L41.1 53.4L39.6 51.4L38.6 52.1L38.6 50.9L25.4 50.5L25.2 50.1L21.5 51.8L18.0 52.7L6.0 52.8L6.3 49.9L7.1 49.4L8.2 49.7L9.0 49.0L9.0 47.7L10.3 46.4L11.5 45.8L14.3 45.8L17.6 43.4L19.2 43.3L20.1 42.1L20.0 41.4L20.4 41.1L20.9 41.5L22.8 39.7L23.0 40.9L23.5 41.1L25.6 39.1L26.9 38.6L27.6 38.7L27.7 39.2L28.8 38.9L30.0 36.8L31.1 36.2L32.0 36.4L31.6 35.6Z","Georgia":"M12.0 6.3L51.9 6.0L51.7 7.2L49.9 8.3L48.4 10.0L48.2 12.0L49.9 13.4L50.9 13.5L52.2 15.2L53.5 16.0L55.6 16.0L56.2 18.0L57.7 20.2L58.1 22.1L60.1 24.4L60.7 26.0L63.9 28.1L65.6 29.7L66.4 32.0L68.8 33.2L69.8 34.7L70.7 35.2L70.5 37.4L72.1 38.8L71.9 39.2L72.7 39.9L73.3 39.8L73.6 41.2L75.7 42.1L77.7 43.8L77.4 44.9L78.2 46.7L78.7 46.9L78.7 49.6L79.2 50.5L79.0 51.2L79.6 51.9L81.1 52.4L82.4 54.1L82.2 54.6L83.6 57.5L83.0 58.2L83.7 59.3L83.7 60.7L84.9 61.3L85.5 61.0L86.8 62.2L88.0 62.4L87.7 63.5L86.9 64.0L86.3 63.7L86.0 64.5L86.6 64.6L85.7 65.6L84.5 65.2L84.3 66.1L84.9 66.3L84.4 67.3L83.4 68.2L82.3 68.2L83.4 68.7L83.4 70.0L83.0 71.0L81.4 71.5L81.4 71.8L82.3 71.7L82.7 72.0L81.4 74.2L80.8 77.9L79.1 79.3L78.7 81.6L77.6 82.3L78.4 82.7L79.0 82.3L79.1 83.6L78.2 86.2L78.4 87.4L74.0 86.7L70.4 85.1L68.9 86.6L68.8 88.4L69.4 89.9L68.9 93.8L66.8 94.0L66.2 92.8L66.1 90.0L23.9 87.3L23.1 86.5L21.5 80.8L20.0 78.3L19.8 76.6L20.2 76.3L20.9 72.0L20.8 70.1L19.7 68.7L19.4 65.9L20.8 62.6L20.8 60.3L23.4 57.9L21.7 56.8L22.2 54.9L20.0 50.7L19.7 48.2L18.7 46.4Z","Maryland":"M6.2 27.1L79.3 27.0L81.3 59.2L94.0 59.4L93.3 62.6L90.2 70.2L82.6 71.0L82.2 72.2L80.8 71.5L79.5 71.6L77.9 73.0L77.3 73.0L77.7 70.0L78.9 69.4L77.7 69.3L77.8 68.4L78.6 67.5L77.1 67.3L76.3 68.0L76.0 67.4L76.3 66.1L78.2 65.5L77.8 64.7L77.1 65.0L76.8 64.2L77.9 61.7L76.8 62.2L76.3 64.6L75.8 64.6L75.0 62.9L75.8 62.7L75.7 61.6L75.1 61.4L74.2 63.1L74.6 63.7L74.0 65.1L73.7 64.5L72.5 65.0L71.9 64.7L70.7 62.9L70.1 62.6L70.2 61.7L68.5 58.4L69.9 58.0L70.3 57.2L69.7 57.3L69.1 56.2L69.7 55.4L70.5 54.9L70.9 55.4L71.8 54.9L71.9 55.6L74.6 56.5L73.5 55.0L71.2 53.8L70.1 52.1L69.7 52.7L68.9 52.3L68.8 53.6L68.3 53.4L68.5 51.2L69.8 49.2L70.8 50.2L71.4 50.0L71.1 47.2L70.6 46.9L69.4 47.9L68.5 47.8L68.6 48.9L67.7 49.2L68.0 47.0L69.2 44.8L69.7 45.9L71.1 46.1L71.9 45.4L71.5 44.2L72.3 43.0L71.1 43.2L71.2 45.1L70.4 44.7L70.6 43.3L69.7 41.7L70.8 38.7L71.6 37.8L71.5 37.3L73.0 35.9L75.1 36.1L74.3 35.5L75.6 34.0L74.9 33.9L75.8 31.2L73.3 31.7L72.9 32.8L74.0 34.0L70.7 36.4L70.2 35.8L70.7 34.6L70.1 34.0L69.5 36.0L70.1 36.8L69.6 37.8L69.2 35.7L68.1 35.4L68.5 37.6L67.9 37.5L67.5 38.4L68.4 38.9L66.4 40.4L65.4 40.3L65.3 39.7L63.7 38.7L64.7 40.9L66.7 42.1L66.4 44.1L67.4 45.1L65.7 46.1L66.2 46.9L66.0 47.8L65.4 47.7L64.9 48.9L65.3 50.1L64.1 51.3L64.7 52.4L64.9 57.2L67.5 61.7L66.9 62.7L65.9 62.5L66.5 63.4L67.2 62.9L67.7 63.3L67.2 64.3L68.8 67.3L68.4 67.8L68.8 69.9L67.4 68.3L66.8 68.2L66.4 66.8L65.9 67.0L65.7 68.2L65.2 67.4L64.7 67.5L63.5 65.4L59.3 64.9L58.8 62.0L58.2 61.7L57.9 62.4L58.5 64.4L56.9 63.5L56.8 62.7L55.8 62.0L55.0 59.5L51.2 61.7L50.4 61.1L49.9 58.6L50.6 56.8L51.7 55.6L53.1 54.9L52.7 53.7L54.5 52.6L54.6 50.7L57.1 48.1L54.5 45.6L53.0 47.1L52.3 46.3L50.4 45.8L50.4 44.7L48.6 43.8L46.2 43.5L45.7 42.6L45.0 42.3L45.1 41.1L46.2 39.6L44.6 38.7L44.2 37.7L40.3 36.9L40.7 35.5L40.4 34.6L39.7 34.3L39.9 33.6L38.5 32.7L37.7 31.2L38.8 30.9L38.8 30.1L36.6 29.7L35.3 30.1L33.6 28.2L31.8 27.7L29.9 29.6L28.5 29.1L27.9 29.9L26.9 29.7L27.6 30.4L26.7 30.4L27.2 31.4L26.2 32.3L22.5 31.8L20.0 30.1L21.0 29.8L20.0 29.6L16.5 34.2L13.8 33.4L12.8 35.0L10.6 36.3L9.9 37.8L9.1 37.8L6.7 40.0L6.0 40.2Z","Virginia":"M89.5 50.7L90.0 50.1L94.0 49.7L92.8 51.7L91.8 51.8L91.1 52.7L89.7 57.3L88.2 59.4L87.8 61.0L86.4 62.2L85.8 59.9L86.8 55.3L88.0 52.8L89.3 51.9L88.6 51.3ZM23.8 56.2L24.2 56.5L23.6 57.3L24.2 57.5L24.2 58.5L26.9 60.6L28.1 60.5L30.2 58.8L31.6 60.2L34.8 59.2L35.5 58.7L35.1 58.2L35.4 57.6L36.3 58.4L38.6 57.0L39.0 56.9L39.4 57.7L41.2 56.6L40.9 55.8L42.1 55.0L41.3 54.1L41.6 53.3L44.6 49.7L45.2 47.7L46.6 46.5L46.3 46.0L47.6 44.3L48.0 42.2L49.2 42.7L49.8 44.0L51.5 44.6L52.6 43.5L54.8 38.8L56.1 39.9L56.9 38.5L58.7 37.0L58.9 37.3L59.2 36.4L61.0 34.6L60.6 34.2L61.7 32.2L61.6 30.6L67.0 35.0L68.1 32.5L69.8 32.8L70.9 33.8L70.2 35.2L70.8 35.8L73.1 36.4L73.0 37.0L74.1 37.3L75.2 38.5L75.2 40.5L74.3 41.1L74.3 41.6L73.1 41.6L72.3 45.0L72.9 45.6L75.2 44.7L76.0 47.2L78.5 48.2L79.7 48.1L80.7 49.7L83.6 51.5L82.9 52.5L83.0 54.1L82.5 54.6L83.0 54.9L82.3 55.2L81.2 54.5L80.7 54.8L80.0 53.1L78.5 52.2L77.2 50.4L76.7 50.1L76.6 50.4L78.4 52.7L79.6 53.4L80.4 55.1L83.0 55.9L82.4 56.6L83.0 56.4L83.3 56.9L83.2 59.2L81.8 58.0L81.4 58.4L82.4 59.7L80.9 60.0L81.2 60.4L82.0 60.3L81.9 61.2L82.4 61.0L83.0 61.6L82.9 63.3L81.6 63.7L79.6 61.7L79.3 60.4L78.2 60.7L77.0 59.8L76.2 60.2L77.7 60.7L78.3 61.3L78.9 60.7L79.2 62.8L81.0 63.9L81.0 64.7L82.4 64.3L82.8 64.8L82.7 63.8L83.3 63.8L85.1 64.5L86.1 64.3L87.5 69.2L43.1 69.3L26.9 68.7L27.2 68.4L6.0 68.6L7.5 67.7L11.6 66.7L12.3 65.2L14.3 64.8L14.4 63.6L15.9 62.7L15.9 61.8L19.8 59.8Z","Pennsylvania":"M6.0 30.3L11.0 28.0L12.1 26.6L12.8 26.5L12.9 27.0L17.4 24.5L17.5 29.9L84.0 29.9L85.0 30.8L85.4 32.6L87.7 33.1L88.3 33.9L87.8 34.5L88.6 34.8L88.7 37.6L88.3 37.8L89.7 40.3L90.3 40.2L91.0 41.1L93.3 41.3L94.0 42.7L93.1 43.0L91.9 44.2L91.2 46.3L89.7 47.7L89.9 48.1L87.3 50.4L88.6 52.5L87.4 54.4L86.8 54.3L86.3 56.1L86.7 56.4L86.4 57.0L86.5 58.4L87.9 58.5L88.4 59.2L88.5 61.6L89.9 61.9L90.3 63.1L93.6 66.8L88.7 69.7L87.4 70.7L87.4 71.9L86.1 72.7L84.0 73.1L83.1 73.9L81.9 73.2L79.4 73.5L77.5 75.5L6.0 75.5Z","Nevada":"M20.7 6.1L79.3 6.1L79.3 79.0L78.2 81.1L77.4 81.3L76.1 79.6L74.1 79.5L72.3 80.3L72.4 81.6L73.2 83.0L72.7 83.9L73.3 86.2L73.1 87.7L74.1 91.5L74.1 92.3L73.4 92.7L73.7 93.0L73.5 94.0L46.5 67.3L20.7 43.7Z","Utah":"M16.1 6.2L56.8 6.0L56.8 23.7L83.9 23.6L83.9 94.0L16.0 94.0Z","Colorado":"M6.1 17.7L93.9 17.7L94.0 82.3L6.2 82.3Z","Connecticut":"M16.9 17.7L47.4 18.6L47.2 20.9L49.5 20.6L50.0 18.6L93.3 19.3L94.0 45.2L93.5 56.1L91.6 56.5L92.0 60.5L90.7 62.0L89.6 61.0L86.8 60.9L83.4 62.2L80.5 62.0L78.4 63.3L75.7 61.8L74.8 63.7L66.8 65.5L66.3 64.5L63.9 64.5L59.5 66.2L58.5 65.1L54.2 65.1L53.1 66.4L50.2 65.2L43.6 66.6L43.2 63.5L41.7 64.4L38.6 68.7L36.6 68.7L33.1 72.5L30.9 71.3L27.0 74.3L25.9 73.6L22.1 75.1L22.9 76.2L21.3 77.9L16.6 78.5L13.0 81.3L11.5 80.5L9.1 82.3L9.3 80.6L6.0 75.3L17.1 68.5L14.0 63.5Z","New Jersey":"M26.9 68.6L29.2 65.6L29.7 63.7L30.9 62.4L32.6 61.0L36.4 60.2L38.9 58.8L38.9 56.7L44.5 52.6L46.3 52.1L47.5 50.6L48.5 50.8L50.2 49.6L48.8 47.4L46.8 46.1L46.1 44.5L44.0 42.8L43.3 40.7L40.9 40.1L40.5 38.7L40.7 35.7L39.7 34.6L38.0 34.8L37.1 34.3L36.9 31.7L37.6 30.8L36.8 30.1L37.7 27.0L38.8 27.2L41.1 23.6L38.7 19.9L43.3 15.8L42.9 15.0L44.6 13.9L45.7 12.4L47.1 8.6L49.3 6.4L50.9 6.0L72.8 19.0L73.1 19.6L71.1 25.4L69.9 27.5L69.5 29.5L68.2 31.2L64.5 32.3L64.1 34.9L63.2 35.4L62.9 37.0L62.9 38.3L64.8 39.2L66.4 38.6L68.8 40.0L70.2 40.3L70.6 38.9L71.0 41.7L70.7 45.1L69.3 50.7L67.5 63.8L63.5 71.3L62.4 72.8L61.5 73.1L61.8 74.1L60.8 75.8L58.7 78.3L55.7 80.0L52.5 83.4L48.2 91.7L46.2 93.6L44.3 94.0L43.2 93.6L43.8 90.8L45.3 87.8L45.6 85.7L43.5 84.5L41.8 84.4L41.2 83.6L39.4 83.7L38.7 84.8L37.8 84.1L37.6 82.6L35.8 81.5L35.5 80.5L34.5 80.9L33.0 78.8L32.3 79.0L30.5 77.2L29.5 75.5L27.6 74.7L28.2 70.4L27.0 69.4Z","Massachusetts":"M85.4 74.9L86.6 75.6L89.1 75.5L90.7 75.0L91.8 73.0L93.2 76.0L93.1 76.8L92.2 77.3L89.3 77.2L85.7 75.5ZM71.8 73.5L73.3 73.5L75.0 70.9L77.4 69.2L78.4 69.7L79.0 71.7L80.3 72.4L81.2 71.3L81.1 73.7L74.8 73.9L73.2 75.2ZM12.0 27.4L60.5 29.0L61.3 27.7L63.2 27.7L63.1 25.9L64.4 24.9L66.1 25.4L66.9 23.6L70.1 22.7L71.4 23.6L72.1 23.2L73.1 29.1L75.3 30.5L76.3 29.3L77.6 30.2L76.2 32.8L70.8 34.0L71.8 35.4L70.3 36.8L69.6 36.6L69.2 38.2L68.8 37.1L67.9 38.6L68.8 40.7L67.7 40.4L67.3 41.2L68.0 41.9L67.5 42.7L68.8 43.1L69.3 42.1L70.5 41.9L71.3 43.2L73.4 44.0L74.5 45.2L74.7 46.5L76.5 49.1L75.8 51.7L74.8 51.8L75.0 52.5L76.9 54.0L77.9 53.7L78.6 54.4L79.3 56.8L78.9 58.2L80.1 59.6L82.1 60.6L85.1 60.9L85.9 61.6L87.6 60.3L91.6 59.1L92.1 58.4L92.1 56.2L91.5 54.4L90.4 55.3L89.9 51.0L88.6 50.0L87.8 50.2L87.4 51.3L86.4 49.7L87.6 49.3L89.4 49.9L91.4 51.5L93.0 55.0L93.8 58.4L94.0 62.3L92.5 67.2L91.9 67.0L92.9 63.8L92.3 63.1L90.0 63.3L86.2 64.4L83.6 64.2L83.0 65.0L81.5 65.2L80.1 66.9L77.2 67.2L72.8 70.4L68.9 71.7L69.5 70.9L72.6 69.9L76.1 67.2L76.5 66.1L76.3 62.7L76.9 61.6L74.6 60.8L74.6 62.5L74.0 62.1L73.6 63.5L72.4 63.5L72.6 64.4L69.8 64.7L68.8 68.2L66.6 68.8L65.6 68.3L64.7 68.7L64.4 63.3L62.8 62.8L61.3 60.3L59.6 59.4L59.1 57.8L59.3 55.5L58.3 55.6L58.3 51.5L48.0 51.8L47.9 51.3L24.4 50.9L24.2 52.0L22.9 52.2L23.0 50.9L6.5 50.4L6.0 49.2Z","New York":"M6.0 57.4L10.6 54.1L12.8 53.1L13.9 51.1L16.1 49.6L15.3 47.0L14.3 46.6L14.4 45.4L13.7 45.2L14.0 44.2L13.7 42.4L20.2 40.7L24.5 40.7L27.9 41.2L30.8 42.8L32.4 42.1L37.3 42.2L39.0 41.7L43.2 38.4L44.6 38.6L45.6 37.6L45.3 34.2L44.5 33.6L45.0 33.0L45.5 32.8L45.6 33.3L46.5 32.7L45.6 31.6L44.7 31.8L44.9 31.4L44.3 30.7L43.7 30.7L44.4 28.2L45.1 28.1L46.1 27.6L46.1 26.9L48.9 25.6L50.5 23.4L55.6 18.5L60.9 15.8L62.0 16.2L77.5 15.9L77.1 18.5L77.6 19.2L76.9 21.5L78.0 24.5L77.5 25.5L77.8 27.0L76.9 28.3L76.4 30.5L77.4 34.6L76.5 37.4L76.9 37.7L77.1 36.9L77.9 36.9L78.5 37.9L78.0 49.3L78.3 50.2L75.6 60.2L75.1 72.2L75.9 73.4L73.2 75.1L73.9 76.9L72.8 78.0L72.7 79.0L72.2 79.0L72.6 79.8L73.3 78.6L73.7 78.8L75.9 77.5L76.7 77.9L76.8 77.3L78.7 78.1L79.6 77.7L79.7 77.2L85.3 76.9L89.3 74.3L89.8 74.3L88.7 75.0L89.5 76.0L90.6 75.8L91.2 76.8L92.8 75.6L94.0 75.6L88.0 78.7L80.7 81.7L75.1 83.0L72.6 82.9L70.8 83.6L70.9 83.1L70.0 83.1L69.6 81.4L71.2 76.7L62.4 71.2L61.9 70.1L60.2 70.0L59.2 69.4L58.2 67.5L58.5 67.3L58.4 65.2L57.8 65.0L58.2 64.6L57.8 63.9L56.1 63.5L55.8 62.2L55.0 61.5L6.0 61.5Z","California":"M13.5 6.1L44.6 6.1L44.6 34.0L64.0 51.3L84.3 71.1L84.3 72.3L85.5 73.8L86.1 76.1L87.7 77.1L88.0 78.0L85.7 79.6L85.0 81.1L85.1 84.5L83.6 85.9L84.0 87.2L83.7 88.8L84.1 89.4L85.1 89.4L85.5 90.5L85.1 91.9L65.9 94.0L65.6 92.7L65.0 92.7L64.4 88.5L63.1 86.6L58.7 82.9L58.1 82.6L57.5 83.1L56.4 82.8L56.5 81.9L55.4 80.0L53.5 80.4L51.0 79.5L50.0 77.9L47.9 76.6L45.6 76.6L43.6 76.0L41.1 76.2L40.8 75.5L40.0 75.2L39.9 70.0L38.3 69.2L37.9 66.9L37.2 66.8L36.0 65.2L35.4 65.0L33.5 61.8L30.8 59.1L30.0 56.5L31.2 55.5L31.4 54.3L30.9 53.2L30.3 52.7L29.1 52.9L26.9 50.7L26.9 49.2L26.0 47.7L26.0 45.3L26.8 45.0L27.2 47.0L29.5 48.3L28.6 46.3L27.4 45.2L27.4 44.1L26.7 43.6L27.9 42.8L27.6 42.3L26.9 41.9L26.2 42.2L26.5 43.3L26.1 43.9L26.6 44.3L26.1 44.2L26.3 44.8L25.9 44.9L23.3 43.0L22.4 43.2L22.7 40.9L22.0 40.4L21.5 39.1L20.0 38.0L17.0 34.4L17.3 33.4L16.4 30.6L16.8 28.8L16.2 26.2L14.3 23.7L12.4 22.2L12.0 20.6L14.2 15.1L13.9 14.1L14.6 11.3L13.9 8.5L13.2 8.1Z"};
@@ -1001,18 +1031,20 @@ function undo() { if (!G || !G.answers.length) return; G.answers.pop(); prevLog 
 const humanCount = () => G.players.filter((p) => p.human).length;
 const shortLaw = (l) => l.split(':')[0];
 
-function rentLine(i) {
+// A property card is private: everybody sees the buying price, only the owner (or everyone, once the game is over) sees the rents.
+function rentLine(i, full) {
   const t = E.TILES[i];
-  if (t.t === 'prop') { const r = RT[i]; return `Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}`; }
-  if (t.t === 'fact') return `Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned`;
+  if (t.t === 'prop') { const r = RT[i]; return `Price ${money(t.price)}` + (full ? ` · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)} (office costs ${money(E.OFFICE_COST[t.g] * 3)})` : ''); }
+  if (t.t === 'fact') return `Price ${money(t.price)}` + (full ? ' · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned' : '');
   return '';
 }
-function tileCard(i) {
+function tileCard(i, full) {
   const t = E.TILES[i];
-  if (t.t === 'prop') return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>${rentLine(i)}</span></div>`;
-  if (t.t === 'fact') return `<div class="tcard" style="--c:#555"><b>${esc(t.name)} (resource)</b><span>${rentLine(i)}</span></div>`;
+  if (t.t === 'prop') return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>${rentLine(i, full)}</span></div>`;
+  if (t.t === 'fact') return `<div class="tcard" style="--c:#555"><b>${esc(t.name)} (resource)</b><span>${rentLine(i, full)}</span></div>`;
   return '';
 }
+const mayRead = (S, i, vis) => vis === -2 || (S.owner[i] >= 0 && S.owner[i] === vis);
 function stateSvg(name, fill, code) {
   return `<svg class="st" viewBox="0 0 100 100"><path d="${STATES[name]}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>${code ? `<text x="50" y="58" text-anchor="middle" font-size="25" font-weight="800" fill="#14151a" font-family="var(--body)">${code}</text>` : ''}</svg>`;
 }
@@ -1026,16 +1058,65 @@ function render() {
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
       ${multi ? '' : `<button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button>`}<button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
-    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : vis, pend ? pend.pid : -1)}</div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : vis, pend ? pend.pid : -1, pend && pend.timer && !needCurtain ? pend.timer : null)}</div>
     <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${inspect !== null ? inspectHTML(S, vis, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, vis, over)}</div></div>`;
   if ($('undo')) $('undo').onclick = () => { inspect = null; undo(); }; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
   const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
   document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; answer(b.dataset.o); });
+  wireInputs((a) => answer(a), pend);
+  startLocalTimer(pend, !needCurtain && !over);
   document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; render(); });
   const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; render(); };
   const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const pa = $('again'); if (pa) pa.onclick = () => { G = null; cur = null; renderSetup(); };
   prevLog = S.log.length;
+}
+
+// typed-amount options: "Confirm" or Enter sends "<id>:<amount>"; the typed text survives a re-render
+function wireInputs(send, pend) {
+  document.querySelectorAll('[data-oig]').forEach((b) => {
+    const inp = document.querySelector('[data-oi="' + b.dataset.oig + '"]');
+    const go = () => {
+      const txt = inp.value.trim(), ans = b.dataset.oig + ':' + txt;
+      if (!/^\d{1,6}$/.test(txt) || !E.validAnswer(pend, ans)) { err = 'Type a whole amount from $' + inp.min + ' to $' + inp.max + '.'; inp.setCustomValidity('x'); inp.reportValidity && inp.reportValidity(); inp.setCustomValidity(''); return; }
+      inspect = null; err = ''; send(ans);
+    };
+    b.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  });
+  const f = document.querySelector('[data-oi]'); if (f && !/INPUT/.test(document.activeElement.tagName) && pend && (pend.type === 'claim' || pend.type === 'respond')) { f.focus(); f.select(); }
+}
+const keepTyped = () => { const a = document.activeElement; return a && a.dataset && a.dataset.oi ? { id: a.dataset.oi, v: a.value } : null; };
+const restoreTyped = (k) => { if (!k) return; const i = document.querySelector('[data-oi="' + k.id + '"]'); if (i) { i.value = k.v; i.focus(); } };
+
+/* centre of the board: what the last roll did, and who is being waited for */
+let LT = null, LTI = null;           // hot-seat countdown for rent claims and disputes
+function lastHTML(S, pend, secs, kind) {
+  const L = S.last; if (!L) return '<div class="oval"><span>double<br>down</span></div>';
+  const pl = S.players[L.pid], tile = L.tile >= 0 ? E.TILES[L.tile] : null, ow = L.tile >= 0 ? S.owner[L.tile] : -1;
+  const evs = S.log.filter((l) => !l.priv && l.k === L.k && !/ rolls \d| lands on /.test(l.m)).slice(-3);
+  const owned = tile && (tile.t === 'prop' || tile.t === 'fact') && ow >= 0 ? ` <small>(owned by ${esc(S.players[ow].name)})</small>` : '';
+  let tm = '';
+  if (pend) {
+    const who = esc(S.players[pend.pid].name);
+    const k = kind || pend.type;
+    const t = k === 'claim' ? `${who} can claim rent from ${esc(pl.name)}` : k === 'audit' ? `${who} can dispute the payment` : k === 'turn' ? `${who} to roll` : `${who} is deciding`;
+    tm = `<div class="tm" id="ct">${t}${secs != null ? ' · ' + secs + 's' : ''}</div>`;
+  }
+  return `<div class="lastp"><div class="who">${esc(pl.name)} rolled ${L.total}${L.dbl ? ' (doubles)' : ''}</div>
+    <div class="where">${tile ? `${L.pid === S.players[L.pid].id ? 'landed on' : ''} <em>${esc(E.tileLabel(L.tile))}</em>${owned}` : 'moving...'}</div>
+    ${evs.length ? `<div class="ev">${evs.map((l) => `<div>${esc(l.m)}</div>`).join('')}</div>` : ''}${tm}</div>`;
+}
+// hot-seat only: the claim (30 s) and dispute (20 s) windows are enforced here; running out means no claim / the payment stands
+function startLocalTimer(pend, shown) {
+  clearInterval(LTI); LTI = null;
+  if (!pend || !pend.timer || !shown) { LT = null; return; }
+  if (!LT || LT.key !== G.answers.length) LT = { key: G.answers.length, end: Date.now() + pend.timer * 1000 };
+  const tick = () => {
+    const secs = Math.max(0, Math.ceil((LT.end - Date.now()) / 1000)), el = $('ct');
+    if (el) { el.textContent = el.textContent.replace(/( · \d+s)?$/, ' · ' + secs + 's'); el.classList.toggle('urgent', secs <= 5); }
+    if (secs <= 0) { clearInterval(LTI); LTI = null; if (!$('modal') || true) answer(pend.type === 'claim' ? 'none' : 'accept'); }
+  };
+  LTI = setInterval(tick, 250); tick();
 }
 
 function statusHTML(S, pend) {
@@ -1050,7 +1131,7 @@ function statusHTML(S, pend) {
     <span class="last">${last ? esc(last.m) : '&nbsp;'}</span></div>`;
 }
 
-function boardHTML(S, vis, actPid) {
+function boardHTML(S, vis, actPid, tmSecs, tmKind) {
   const place = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
   const side = (i) => (i === 0 ? 'c0' : i < 10 ? 'top' : i === 10 ? 'c1' : i < 20 ? 'right' : i === 20 ? 'c2' : i < 30 ? 'bottom' : i === 30 ? 'c3' : 'left');
   let h = '<div class="board" id="board">';
@@ -1062,10 +1143,10 @@ function boardHTML(S, vis, actPid) {
     const pill = (txt, cls) => `<span class="pill ${cls || ''} ${o >= 0 ? 'owned' : ''}" ${o >= 0 ? `style="--oc:${oc}"` : ''}>${txt}</span>`;
     let fr = '', title = '';
     if (t.t === 'prop') {
-      title = `${t.brand} ${t.state}. ${rentLine(i)}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
+      title = `${t.brand} ${t.state}. ${rentLine(i, mayRead(S, i, vis))}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
       fr = `<div class="fr prop" style="--c:${COL[t.g]};--tc:${TXT[t.g]};--gc:${TXT[t.g]}"><div class="card"><div class="bd">${stateSvg(t.state, COL[t.g], CODE[t.state])}<span class="badge">${svg(GLYPH[t.g].replace(/viewBox/, ''), '').replace('viewBox="0 0 100 100"', 'viewBox="0 0 24 24"')}</span>${hq}</div><div class="bn" style="font-size:${Math.min(1.12, 7.2 / (t.brand.length * 0.9)).toFixed(2)}em">${esc(t.brand)}</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'fact') {
-      title = `${t.name} resource. ${rentLine(i)}`;
+      title = `${t.name} resource. ${rentLine(i, mayRead(S, i, vis))}`;
       fr = `<div class="fr factt" style="--ic:#bdbbb1"><div class="card"><div class="bd">${svg(ICON.factory)}</div><div class="bn plain">${esc(t.name.toUpperCase())} FACT.</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'karma' || t.t === 'policy' || t.t === 'cheat') {
       const bg = { karma: '#78b394', policy: '#8ca6c2', cheat: '#cd8f69' }[t.t];
@@ -1082,26 +1163,29 @@ function boardHTML(S, vis, actPid) {
     h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''} ${S.players[actPid] && S.players[actPid].pos === i ? 'here' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks ${S.players.filter((p) => !p.bankrupt && p.pos === i).length > 4 ? 'many' : ''}">${toks}</div></div>`;
   }
   h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy">${svg(ICON.policy)}<b>Policy<br>Deck</b></div><div class="cent cheat">${svg(ICON.cheat)}<b>Cheat<br>Deck</b></div>
-   <div class="oval"><span>double<br>down</span></div></div>`;
+   ${lastHTML(S, cur && cur.pending, tmSecs, tmKind)}</div>`;
   return h;
 }
 
 function decideHTML(S, p) {
   const pl = S.players[p.pid];
   let ctx = '', hint = '';
-  if (p.tile !== undefined) ctx = tileCard(p.tile);
-  if (p.type === 'claim') hint = `Offices are hidden. ${S.level[p.tile] > 0 ? 'You do have an office here, so the high rent would be honest.' : 'You have no office here. Claiming office rent is a bluff: if they challenge, you pay back the difference plus double the difference as a fine.'}`;
-  if (p.type === 'respond') hint = 'You cannot see offices. Compare the claim with the rent table above: an office claim on a full set is the one you can doubt. A wrong challenge costs you $100, paid to the owner. Underpaying is a bluff the owner can challenge.';
-  if (p.type === 'audit') hint = 'A wrong challenge costs you $100, paid to the other player.';
+  const mine = p.type === 'claim' || p.type === 'audit';      // the owner reads their own card; the payer and buyers see the price only
+  if (p.tile !== undefined) ctx = tileCard(p.tile, mine);
+  if (p.type === 'claim') hint = `The rent right now is ${money(p.owed)}. Type what you ask for within ${E.CLAIM_SECS} s; ask for nothing and the rent is lost. Asking for more than the real rent is a cheat: if they challenge you, you pay back the difference plus double it as a fine.`;
+  if (p.type === 'respond') hint = 'You cannot read their card. Pay what they ask, challenge the claim (wrong = you pay $100 to the owner), or type a smaller amount. If the owner does not dispute it within ' + E.AUDIT_SECS + ' s, you got away with it.';
+  if (p.type === 'audit') hint = `If you think this was too little, challenge within ${E.AUDIT_SECS} s to demand the full rent; a wrong challenge costs you $100, paid to the other player. If the time runs out the payment stands.`;
   if (p.type === 'turn') hint = 'Roll when you are ready. Offices are hidden from the other players until you are challenged.';
   if (p.type === 'policy') hint = 'The two cards you do not pick go back to the deck. At most two policies can be in force; if two already are, the new one replaces one of them.';
   if (p.type === 'replace') hint = 'The card you just drew takes effect. Pick the policy it pushes out.';
   const opts = p.options, roll = opts.find((o) => o.id === 'roll'), rest = opts.filter((o) => o !== roll);
-  const btn = (o, k, main) => `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
+  const btn = (o, k, main) => o.input
+    ? `<div class="opt inp ${o.risky ? 'risky' : ''}"><label for="oi-${esc(o.id)}">${esc(o.label)} ($${o.input.min} to $${o.input.max})</label><input id="oi-${esc(o.id)}" type="number" inputmode="numeric" min="${o.input.min}" max="${o.input.max}" step="1" value="${o.input.def}" data-oi="${esc(o.id)}"><button data-oig="${esc(o.id)}">Confirm</button></div>`
+    : `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
   let k = 0;
   return `<div class="card decide"><div class="row" style="justify-content:space-between"><span style="font-weight:900;border:2px solid #111;border-radius:99px;padding:0 10px;background:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="font-weight:700">Cash ${money(pl.cash)}</span></div>
     <div class="prompt">${esc(p.prompt)}</div>${ctx}
-    <div class="opts">${rest.map((o) => btn(o, ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
+    <div class="opts">${rest.map((o) => btn(o, o.input ? 0 : ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
     ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
 }
 function curtainHTML(p) {
@@ -1113,10 +1197,11 @@ function inspectHTML(S, vis, over) {
   let body = '';
   if (t.t === 'prop') {
     const r = RT[i];
+    const rd = mayRead(S, i, vis);
     body = `<div class="pic" style="--c:${COL[t.g]}">${stateSvg(t.state, COL[t.g], '')}</div><table>
-      <tr><td>Price</td><td class="r num">${money(t.price)}</td></tr><tr><td>Rent</td><td class="r num">${money(r.base)}</td></tr><tr><td>Rent with the full set</td><td class="r num">${money(r.base * 2)}</td></tr>
-      <tr><td>Office cost</td><td class="r num">${money(E.OFFICE_COST[t.g] * 3)}</td></tr><tr><td>Rent with an office</td><td class="r num">${money(r.office)}</td></tr></table>`;
-  } else if (t.t === 'fact') body = `<div class="pic" style="color:#fff">${svg(ICON.factory)}</div><p>Rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 resources owned. Price ${money(t.price)}.</p>`;
+      <tr><td>Price</td><td class="r num">${money(t.price)}</td></tr>${rd ? `<tr><td>Rent</td><td class="r num">${money(r.base)}</td></tr><tr><td>Rent with the full set</td><td class="r num">${money(r.base * 2)}</td></tr>
+      <tr><td>Office cost</td><td class="r num">${money(E.OFFICE_COST[t.g] * 3)}</td></tr><tr><td>Rent with an office</td><td class="r num">${money(r.office)}</td></tr>` : ''}</table>${rd ? '' : '<p class="hint">The rents on this card are private: only its owner can read them.</p>'}`;
+  } else if (t.t === 'fact') body = `<div class="pic" style="color:#fff">${svg(ICON.factory)}</div><p>Price ${money(t.price)}.${mayRead(S, i, vis) ? ' Rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 resources owned.' : ' The rents are private: only the owner can read them.'}</p>`;
   else body = `<p>${esc(t.t === 'taxpct' ? 'Pay 10% of your cash to the bank. Everyone pays, the poor included.' : t.t === 'taxflat' ? 'Pay $75 to the bank. Everyone pays, the poor included.' : { start: 'Land here with the seat vacant to become the government. Otherwise you may give the government a strike. Passing it pays your lap bonus.', judge: 'Land here to give the government a strike.', prison: 'Landing here is just a visit. You are sent here from the Go to Prison corner, by a Karma card, or by three doubles.', gotoprison: 'Landing here sends you to Prison.', karma: 'Draw a Karma card: money, movement or luck.', policy: 'Draw a policy. It takes effect at once. Two policies at most are in force; the drawer picks which one to replace.', cheat: 'Draw a Cheat card: one free cheat with no punishment.' }[t.t] || '')}</p>`;
   const own = o >= 0 ? `Owned by ${esc(S.players[o].name)}${(S.level[i] > 0 && (o === vis || over)) ? ' (you have an office here)' : ''}` : (t.t === 'prop' || t.t === 'fact' ? 'Unowned' : '');
   return `<div class="card insp"><h3><span>${esc(lab)}</span><button class="xbtn" id="xinsp" aria-label="Close">x</button></h3>${body}<div>${own}</div></div>`;
@@ -1151,7 +1236,7 @@ function logHTML(S, vis, over) {
 /* ---------- rulebook ---------- */
 function renderModal() {
   let m = $('modal'); if (m) m.remove();
-  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td><td class="r">${money(RT[i].base)}</td><td class="r">${money(RT[i].base * 2)}</td><td class="r">${money(E.OFFICE_COST[t.g] * 3)}</td><td class="r">${money(RT[i].office)}</td></tr>`); });
+  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td></tr>`); });
   const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
   <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
@@ -1159,12 +1244,12 @@ function renderModal() {
   <h3>Playing online</h3><p>One player creates a room and shares the five-letter code (or the link). Everyone joins on their own device, picks a class, and the host starts the game; open seats are played by bots. Your private information stays on the server and is sent only to you. If you do not act within about 90 seconds a bot plays your turn for you; if you miss three turns in a row you go bankrupt and your properties return to the bank.</p>
   <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent. Click any tile to inspect it.</li><li>The Go to Prison corner and some Karma cards send you to the Prison corner. Landing there by dice is only a visit. In prison you pay $50 or roll doubles, and after three failed rolls you pay and move.</li></ul>
   <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor government, three remove a rich one. An empty seat draws one random policy.</li></ul>
-  <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
+  <h3>Cheating</h3><ul><li>Property cards are private. Everybody sees what a property costs; only its owner reads its rents. Ownership is public, offices are not.</li><li>Landing on a property: the owner has 30 seconds to ask for the rent and types the amount. Ask for nothing and no rent is paid. Ask for more than the card says and that is a cheat.</li><li>The payer then pays the claim, challenges it, or types a smaller amount. A smaller payment is a cheat unless the owner disputes it within 20 seconds; when the time runs out the payment stands.</li><li>Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim or payment and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
   <h3>Bankruptcy</h3><p>If you cannot pay, you sell offices and properties to the bank at half price. If even that cannot cover a debt to another player, you are out: that player takes your cash and your properties.</p>
   <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">3</td></tr></table>
   <p class="hint">Each seat after the first starts with $70 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
-  <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
-  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;
+  <h3>Properties</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th></tr>${rows.join('')}</table>
+  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200. Rents are not printed here: you read a property's rents only on a card you own, so you buy without knowing them.</p></div>`;
   document.body.appendChild(d);
   $('close').onclick = () => { showRules = false; d.remove(); };
   d.addEventListener('click', (e) => { if (e.target === d) { showRules = false; d.remove(); } });
@@ -1307,6 +1392,7 @@ function waitHTML(S, p, v) {
     <div class="hint" id="cd2"></div></div>`;
 }
 function renderOnline() {
+  const typed0 = keepTyped();
   const v = O.view, S = cur.S, pend = cur.pending, over = v.phase === 'over', me = O.seat;
   const mine = pend && pend.type !== 'wait';
   const meP = S.players[me], missed = v.seats[me].missed;
@@ -1315,11 +1401,13 @@ function renderOnline() {
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="chip">Room ${esc(O.code)}</span><span class="chip you" style="--pc:${PCOL[me]}">You: ${esc(meP.name)}</span><span class="chip" id="cd" aria-live="off"></span><span class="sp"></span><span class="hint" id="net" style="margin:0"></span>
       <button class="btn" id="rules">Rules</button><button class="btn" id="newg">Leave</button></div>
-    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : me, pend ? pend.pid : -1)}</div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : me, pend ? pend.pid : -1, pend && v.deadline ? Math.max(0, Math.round((v.deadline - (Date.now() + O.off)) / 1000)) : null, v.pendingType)}</div>
     <div class="side">${warn}${over ? endHTML(S) : mine ? decideHTML(S, pend) : pend ? waitHTML(S, pend, v) : ''}${inspect !== null ? inspectHTML(S, me, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, me, over)}</div></div>`;
   $('rules').onclick = () => { showRules = true; renderModal(); };
   $('newg').onclick = () => { if (over || confirm('Leave this game? Your seat will be played by a bot, and you go bankrupt after three missed turns.')) leaveOnline('', over); };
   document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; err = ''; act({ op: 'act', answer: b.dataset.o, n: v.n }); });
+  wireInputs((a) => act({ op: 'act', answer: a, n: v.n }), mine ? pend : null);
+  restoreTyped(typed0);
   document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; renderOnline(); });
   const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; renderOnline(); };
   const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
@@ -1331,6 +1419,7 @@ function tickCountdown() {
   const v = O.view, secs = Math.max(0, Math.round((v.deadline - (Date.now() + O.off)) / 1000));
   const mine = v.pending.type !== 'wait', who = v.S.players[v.pending.pid].name;
   const t = mine ? `Your move: ${secs}s left, then a bot plays` : `${who}: ${secs}s`;
+  const ct = $('ct'); if (ct) { ct.textContent = ct.textContent.replace(/( · \d+s)?$/, ' · ' + secs + 's'); ct.classList.toggle('urgent', secs <= 5); }
   const c = $('cd'); if (c) c.textContent = t; const c2 = $('cd2'); if (c2) c2.textContent = secs > 0 ? `If ${who} does not act in ${secs}s a bot plays for them.` : 'Waiting for the server to apply the timeout...';
 }
 

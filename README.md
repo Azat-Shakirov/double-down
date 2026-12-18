@@ -43,6 +43,8 @@ npm run build:demo     # inlines src/engine.js into demo/template.html -> demo/i
 
 How it works: the game is event-sourced. Human choices are stored as a list of answers and every click re-runs the whole seeded game from the start (`replay()` in `src/engine.js`). That makes Undo free (drop the last answer) and keeps bots deterministic. Offices are hidden from other players, so claiming office rent is a bluff the payer can challenge.
 
+Rent flow between players (interactive game): property cards are private. Everyone sees the buying price; only the owner reads the rents (the rulebook prints prices only). When someone lands on a property its owner has 30 s to type the rent they ask for; no claim means no rent. Asking for more than the card says is a cheat. The payer pays the claim, challenges it, or types a smaller amount; a smaller payment is a cheat that the owner can dispute within 20 s, and when the timer runs out the payment stands. The centre of the board shows the last roll and the running countdown. Answers with a typed amount look like `claim:35` or `paycustom:1` and are range-checked by `validAnswer()` in the engine, on the server as well. Bots keep their old fixed-size cheats, so the balance simulations are unchanged. Privacy of the cards is a display rule only: the rent table is part of the page's script and of this public repo (`config/property_table.csv`), so a determined player can look it up.
+
 Tests: `npm test` runs the balance suite (`tests/balance.test.js`) and the interactive suite (`tests/replay.test.js`).
 
 ## Online play (several devices)

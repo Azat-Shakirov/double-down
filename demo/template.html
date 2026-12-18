@@ -28,8 +28,7 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 </head>
 <body>
 <style>
-.app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; align-items: start; }
-@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .side > .decide { order: 1; } .app > .bw { order: 2; } }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; max-width: 1500px; margin: 0 auto; padding: 10px 16px 24px; align-items: start; }
 .topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .topbar .brand { font-family: var(--display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 28px; letter-spacing: -.3px; }
 .topbar .sp { flex: 1; }
@@ -50,7 +49,8 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 
 <style>
 /* ---- board: 1em = 1% of the board width; every size below is in em so the whole board scales as one picture ---- */
-.bw { container-type: inline-size; width: 100%; max-width: 880px; margin: 0 auto; }
+/* the board is as large as fits the window, so the whole board and the action box are visible together without scrolling */
+.bw { container-type: inline-size; width: min(100%, max(440px, calc(100vh - 195px)), 920px); margin: 0 auto; }
 .board { font-size: 1cqw; position: relative; aspect-ratio: 1; width: 100%; background: var(--board); border-radius: 1em; padding: 2.7em; display: grid; border: 1px solid var(--line);
   grid-template-columns: 1.38fr repeat(9, 1fr) 1.38fr; grid-template-rows: 1.38fr repeat(9, 1fr) 1.38fr; gap: .65em; user-select: none; }
 .tile { position: relative; container-type: size; cursor: pointer; min-width: 0; min-height: 0; }
@@ -90,7 +90,21 @@ h1, h2, h3 { margin: 0; font-weight: 800; font-family: var(--display); font-vari
 </style>
 <style>
 /* ---- right column ---- */
+@media (min-width: 981px) { .side { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; padding-right: 2px; scrollbar-width: thin; } }
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* narrow screens: the board first, the decision card pinned to the bottom of the window */
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side > .card { order: 3; } .app > .bw { order: 1; width: 100%; }
+  .side > .decide { order: 2; position: sticky; bottom: 6px; z-index: 6; max-height: 46vh; overflow-y: auto; box-shadow: 0 -6px 18px rgba(0,0,0,.45); } }
+.opt.inp { cursor: default; flex-wrap: wrap; align-items: center; } .opt.inp:hover { background: #f4efe0; color: var(--goldink); }
+.opt.inp label { flex: 1 1 100%; } .opt.inp input { flex: 1 1 90px; min-width: 0; font: inherit; font-weight: 800; font-size: 18px; padding: 6px 9px; border-radius: 9px; border: 2px solid var(--goldink); background: #fff; color: var(--goldink); }
+.opt.inp button { font: inherit; font-weight: 800; padding: 7px 16px; border-radius: 9px; border: 0; background: var(--goldink); color: var(--gold); cursor: pointer; }
+.lastp { position: absolute; left: 23%; top: 35.2%; width: 54%; height: 30.6%; border-radius: 2.2em; background: #22242a; border: .4em solid #4a4d57; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .6em; padding: 1.2em 2em; overflow: hidden; }
+.lastp .who { font-size: 3.1em; font-weight: 800; line-height: 1.1; font-family: var(--display); font-variation-settings: 'SOFT' 100; }
+.lastp .where { font-size: 2.5em; font-weight: 600; line-height: 1.15; color: #d9d6cb; } .lastp .where em { font-style: normal; color: var(--gold); }
+.lastp .ev { font-size: 1.9em; line-height: 1.2; color: #a9a79d; max-height: 7.4em; overflow: hidden; }
+.lastp .ev div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lastp .tm { margin-top: .3em; font-size: 2.3em; font-weight: 800; color: var(--gold); border-top: .15em solid #4a4d57; padding-top: .45em; width: 100%; }
+.lastp .tm.urgent { color: #e08a7e; }
 .card { background: var(--board); color: var(--text); border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
 .card h3 { font-size: 17px; margin-bottom: 8px; color: var(--text); }
 .decide { background: var(--gold); color: var(--goldink); border-color: var(--gold); }
@@ -257,18 +271,20 @@ function undo() { if (!G || !G.answers.length) return; G.answers.pop(); prevLog 
 const humanCount = () => G.players.filter((p) => p.human).length;
 const shortLaw = (l) => l.split(':')[0];
 
-function rentLine(i) {
+// A property card is private: everybody sees the buying price, only the owner (or everyone, once the game is over) sees the rents.
+function rentLine(i, full) {
   const t = E.TILES[i];
-  if (t.t === 'prop') { const r = RT[i]; return `Price ${money(t.price)} · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)}`; }
-  if (t.t === 'fact') return `Price ${money(t.price)} · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned`;
+  if (t.t === 'prop') { const r = RT[i]; return `Price ${money(t.price)}` + (full ? ` · rent ${money(r.base)} · full set ${money(r.base * 2)} · office ${money(r.office)} (office costs ${money(E.OFFICE_COST[t.g] * 3)})` : ''); }
+  if (t.t === 'fact') return `Price ${money(t.price)}` + (full ? ' · rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned' : '');
   return '';
 }
-function tileCard(i) {
+function tileCard(i, full) {
   const t = E.TILES[i];
-  if (t.t === 'prop') return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>${rentLine(i)}</span></div>`;
-  if (t.t === 'fact') return `<div class="tcard" style="--c:#555"><b>${esc(t.name)} (resource)</b><span>${rentLine(i)}</span></div>`;
+  if (t.t === 'prop') return `<div class="tcard" style="--c:${COL[t.g]}"><b>${esc(t.brand)} ${esc(t.state)}</b><span>${rentLine(i, full)}</span></div>`;
+  if (t.t === 'fact') return `<div class="tcard" style="--c:#555"><b>${esc(t.name)} (resource)</b><span>${rentLine(i, full)}</span></div>`;
   return '';
 }
+const mayRead = (S, i, vis) => vis === -2 || (S.owner[i] >= 0 && S.owner[i] === vis);
 function stateSvg(name, fill, code) {
   return `<svg class="st" viewBox="0 0 100 100"><path d="${STATES[name]}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>${code ? `<text x="50" y="58" text-anchor="middle" font-size="25" font-weight="800" fill="#14151a" font-family="var(--body)">${code}</text>` : ''}</svg>`;
 }
@@ -282,16 +298,65 @@ function render() {
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="sp"></span>
       ${multi ? '' : `<button class="btn" id="undo" ${G.answers.length ? '' : 'disabled'}>Undo</button>`}<button class="btn" id="rules">Rules</button><button class="btn" id="newg">New game</button></div>
-    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : vis, pend ? pend.pid : -1)}</div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : vis, pend ? pend.pid : -1, pend && pend.timer && !needCurtain ? pend.timer : null)}</div>
     <div class="side">${over ? endHTML(S) : needCurtain ? curtainHTML(pend) : decideHTML(S, pend)}${inspect !== null ? inspectHTML(S, vis, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, vis, over)}</div></div>`;
   if ($('undo')) $('undo').onclick = () => { inspect = null; undo(); }; $('rules').onclick = () => { showRules = true; renderModal(); }; $('newg').onclick = () => { G = null; cur = null; renderSetup(); };
   const c = $('curtainBtn'); if (c) c.onclick = () => { ackPid = pend.pid; render(); };
   document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; answer(b.dataset.o); });
+  wireInputs((a) => answer(a), pend);
+  startLocalTimer(pend, !needCurtain && !over);
   document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; render(); });
   const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; render(); };
   const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const pa = $('again'); if (pa) pa.onclick = () => { G = null; cur = null; renderSetup(); };
   prevLog = S.log.length;
+}
+
+// typed-amount options: "Confirm" or Enter sends "<id>:<amount>"; the typed text survives a re-render
+function wireInputs(send, pend) {
+  document.querySelectorAll('[data-oig]').forEach((b) => {
+    const inp = document.querySelector('[data-oi="' + b.dataset.oig + '"]');
+    const go = () => {
+      const txt = inp.value.trim(), ans = b.dataset.oig + ':' + txt;
+      if (!/^\d{1,6}$/.test(txt) || !E.validAnswer(pend, ans)) { err = 'Type a whole amount from $' + inp.min + ' to $' + inp.max + '.'; inp.setCustomValidity('x'); inp.reportValidity && inp.reportValidity(); inp.setCustomValidity(''); return; }
+      inspect = null; err = ''; send(ans);
+    };
+    b.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  });
+  const f = document.querySelector('[data-oi]'); if (f && !/INPUT/.test(document.activeElement.tagName) && pend && (pend.type === 'claim' || pend.type === 'respond')) { f.focus(); f.select(); }
+}
+const keepTyped = () => { const a = document.activeElement; return a && a.dataset && a.dataset.oi ? { id: a.dataset.oi, v: a.value } : null; };
+const restoreTyped = (k) => { if (!k) return; const i = document.querySelector('[data-oi="' + k.id + '"]'); if (i) { i.value = k.v; i.focus(); } };
+
+/* centre of the board: what the last roll did, and who is being waited for */
+let LT = null, LTI = null;           // hot-seat countdown for rent claims and disputes
+function lastHTML(S, pend, secs, kind) {
+  const L = S.last; if (!L) return '<div class="oval"><span>double<br>down</span></div>';
+  const pl = S.players[L.pid], tile = L.tile >= 0 ? E.TILES[L.tile] : null, ow = L.tile >= 0 ? S.owner[L.tile] : -1;
+  const evs = S.log.filter((l) => !l.priv && l.k === L.k && !/ rolls \d| lands on /.test(l.m)).slice(-3);
+  const owned = tile && (tile.t === 'prop' || tile.t === 'fact') && ow >= 0 ? ` <small>(owned by ${esc(S.players[ow].name)})</small>` : '';
+  let tm = '';
+  if (pend) {
+    const who = esc(S.players[pend.pid].name);
+    const k = kind || pend.type;
+    const t = k === 'claim' ? `${who} can claim rent from ${esc(pl.name)}` : k === 'audit' ? `${who} can dispute the payment` : k === 'turn' ? `${who} to roll` : `${who} is deciding`;
+    tm = `<div class="tm" id="ct">${t}${secs != null ? ' · ' + secs + 's' : ''}</div>`;
+  }
+  return `<div class="lastp"><div class="who">${esc(pl.name)} rolled ${L.total}${L.dbl ? ' (doubles)' : ''}</div>
+    <div class="where">${tile ? `${L.pid === S.players[L.pid].id ? 'landed on' : ''} <em>${esc(E.tileLabel(L.tile))}</em>${owned}` : 'moving...'}</div>
+    ${evs.length ? `<div class="ev">${evs.map((l) => `<div>${esc(l.m)}</div>`).join('')}</div>` : ''}${tm}</div>`;
+}
+// hot-seat only: the claim (30 s) and dispute (20 s) windows are enforced here; running out means no claim / the payment stands
+function startLocalTimer(pend, shown) {
+  clearInterval(LTI); LTI = null;
+  if (!pend || !pend.timer || !shown) { LT = null; return; }
+  if (!LT || LT.key !== G.answers.length) LT = { key: G.answers.length, end: Date.now() + pend.timer * 1000 };
+  const tick = () => {
+    const secs = Math.max(0, Math.ceil((LT.end - Date.now()) / 1000)), el = $('ct');
+    if (el) { el.textContent = el.textContent.replace(/( · \d+s)?$/, ' · ' + secs + 's'); el.classList.toggle('urgent', secs <= 5); }
+    if (secs <= 0) { clearInterval(LTI); LTI = null; if (!$('modal') || true) answer(pend.type === 'claim' ? 'none' : 'accept'); }
+  };
+  LTI = setInterval(tick, 250); tick();
 }
 
 function statusHTML(S, pend) {
@@ -306,7 +371,7 @@ function statusHTML(S, pend) {
     <span class="last">${last ? esc(last.m) : '&nbsp;'}</span></div>`;
 }
 
-function boardHTML(S, vis, actPid) {
+function boardHTML(S, vis, actPid, tmSecs, tmKind) {
   const place = (i) => { if (i <= 10) return [1, 1 + i]; if (i <= 19) return [1 + (i - 10), 11]; if (i === 20) return [11, 11]; if (i <= 29) return [11, 11 - (i - 20)]; if (i === 30) return [11, 1]; return [11 - (i - 30), 1]; };
   const side = (i) => (i === 0 ? 'c0' : i < 10 ? 'top' : i === 10 ? 'c1' : i < 20 ? 'right' : i === 20 ? 'c2' : i < 30 ? 'bottom' : i === 30 ? 'c3' : 'left');
   let h = '<div class="board" id="board">';
@@ -318,10 +383,10 @@ function boardHTML(S, vis, actPid) {
     const pill = (txt, cls) => `<span class="pill ${cls || ''} ${o >= 0 ? 'owned' : ''}" ${o >= 0 ? `style="--oc:${oc}"` : ''}>${txt}</span>`;
     let fr = '', title = '';
     if (t.t === 'prop') {
-      title = `${t.brand} ${t.state}. ${rentLine(i)}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
+      title = `${t.brand} ${t.state}. ${rentLine(i, mayRead(S, i, vis))}${o >= 0 ? '. Owner: ' + S.players[o].name : ''}`;
       fr = `<div class="fr prop" style="--c:${COL[t.g]};--tc:${TXT[t.g]};--gc:${TXT[t.g]}"><div class="card"><div class="bd">${stateSvg(t.state, COL[t.g], CODE[t.state])}<span class="badge">${svg(GLYPH[t.g].replace(/viewBox/, ''), '').replace('viewBox="0 0 100 100"', 'viewBox="0 0 24 24"')}</span>${hq}</div><div class="bn" style="font-size:${Math.min(1.12, 7.2 / (t.brand.length * 0.9)).toFixed(2)}em">${esc(t.brand)}</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'fact') {
-      title = `${t.name} resource. ${rentLine(i)}`;
+      title = `${t.name} resource. ${rentLine(i, mayRead(S, i, vis))}`;
       fr = `<div class="fr factt" style="--ic:#bdbbb1"><div class="card"><div class="bd">${svg(ICON.factory)}</div><div class="bn plain">${esc(t.name.toUpperCase())} FACT.</div></div>${pill(money(t.price))}</div>`;
     } else if (t.t === 'karma' || t.t === 'policy' || t.t === 'cheat') {
       const bg = { karma: '#78b394', policy: '#8ca6c2', cheat: '#cd8f69' }[t.t];
@@ -338,26 +403,29 @@ function boardHTML(S, vis, actPid) {
     h += `<div class="tile s-${sd} ${inspect === i ? 'sel' : ''} ${S.players[actPid] && S.players[actPid].pos === i ? 'here' : ''}" data-tile="${i}" style="grid-area:${r}/${c}" title="${esc(title)}">${fr}<div class="toks ${S.players.filter((p) => !p.bankrupt && p.pos === i).length > 4 ? 'many' : ''}">${toks}</div></div>`;
   }
   h += `<div class="cent karma">${svg(ICON.karma)}<b>Karma<br>Deck</b></div><div class="cent policy">${svg(ICON.policy)}<b>Policy<br>Deck</b></div><div class="cent cheat">${svg(ICON.cheat)}<b>Cheat<br>Deck</b></div>
-   <div class="oval"><span>double<br>down</span></div></div>`;
+   ${lastHTML(S, cur && cur.pending, tmSecs, tmKind)}</div>`;
   return h;
 }
 
 function decideHTML(S, p) {
   const pl = S.players[p.pid];
   let ctx = '', hint = '';
-  if (p.tile !== undefined) ctx = tileCard(p.tile);
-  if (p.type === 'claim') hint = `Offices are hidden. ${S.level[p.tile] > 0 ? 'You do have an office here, so the high rent would be honest.' : 'You have no office here. Claiming office rent is a bluff: if they challenge, you pay back the difference plus double the difference as a fine.'}`;
-  if (p.type === 'respond') hint = 'You cannot see offices. Compare the claim with the rent table above: an office claim on a full set is the one you can doubt. A wrong challenge costs you $100, paid to the owner. Underpaying is a bluff the owner can challenge.';
-  if (p.type === 'audit') hint = 'A wrong challenge costs you $100, paid to the other player.';
+  const mine = p.type === 'claim' || p.type === 'audit';      // the owner reads their own card; the payer and buyers see the price only
+  if (p.tile !== undefined) ctx = tileCard(p.tile, mine);
+  if (p.type === 'claim') hint = `The rent right now is ${money(p.owed)}. Type what you ask for within ${E.CLAIM_SECS} s; ask for nothing and the rent is lost. Asking for more than the real rent is a cheat: if they challenge you, you pay back the difference plus double it as a fine.`;
+  if (p.type === 'respond') hint = 'You cannot read their card. Pay what they ask, challenge the claim (wrong = you pay $100 to the owner), or type a smaller amount. If the owner does not dispute it within ' + E.AUDIT_SECS + ' s, you got away with it.';
+  if (p.type === 'audit') hint = `If you think this was too little, challenge within ${E.AUDIT_SECS} s to demand the full rent; a wrong challenge costs you $100, paid to the other player. If the time runs out the payment stands.`;
   if (p.type === 'turn') hint = 'Roll when you are ready. Offices are hidden from the other players until you are challenged.';
   if (p.type === 'policy') hint = 'The two cards you do not pick go back to the deck. At most two policies can be in force; if two already are, the new one replaces one of them.';
   if (p.type === 'replace') hint = 'The card you just drew takes effect. Pick the policy it pushes out.';
   const opts = p.options, roll = opts.find((o) => o.id === 'roll'), rest = opts.filter((o) => o !== roll);
-  const btn = (o, k, main) => `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
+  const btn = (o, k, main) => o.input
+    ? `<div class="opt inp ${o.risky ? 'risky' : ''}"><label for="oi-${esc(o.id)}">${esc(o.label)} ($${o.input.min} to $${o.input.max})</label><input id="oi-${esc(o.id)}" type="number" inputmode="numeric" min="${o.input.min}" max="${o.input.max}" step="1" value="${o.input.def}" data-oi="${esc(o.id)}"><button data-oig="${esc(o.id)}">Confirm</button></div>`
+    : `<button class="opt ${main ? 'main' : ''} ${o.risky ? 'risky' : ''}" data-o="${esc(o.id)}"><kbd>${k}</kbd><span>${esc(o.label)}</span></button>`;
   let k = 0;
   return `<div class="card decide"><div class="row" style="justify-content:space-between"><span style="font-weight:900;border:2px solid #111;border-radius:99px;padding:0 10px;background:${PCOL[pl.id]}">${esc(pl.name)}</span><span class="num" style="font-weight:700">Cash ${money(pl.cash)}</span></div>
     <div class="prompt">${esc(p.prompt)}</div>${ctx}
-    <div class="opts">${rest.map((o) => btn(o, ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
+    <div class="opts">${rest.map((o) => btn(o, o.input ? 0 : ++k, false)).join('')}${roll ? btn(roll, ++k, true) : ''}</div>
     ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
 }
 function curtainHTML(p) {
@@ -369,10 +437,11 @@ function inspectHTML(S, vis, over) {
   let body = '';
   if (t.t === 'prop') {
     const r = RT[i];
+    const rd = mayRead(S, i, vis);
     body = `<div class="pic" style="--c:${COL[t.g]}">${stateSvg(t.state, COL[t.g], '')}</div><table>
-      <tr><td>Price</td><td class="r num">${money(t.price)}</td></tr><tr><td>Rent</td><td class="r num">${money(r.base)}</td></tr><tr><td>Rent with the full set</td><td class="r num">${money(r.base * 2)}</td></tr>
-      <tr><td>Office cost</td><td class="r num">${money(E.OFFICE_COST[t.g] * 3)}</td></tr><tr><td>Rent with an office</td><td class="r num">${money(r.office)}</td></tr></table>`;
-  } else if (t.t === 'fact') body = `<div class="pic" style="color:#fff">${svg(ICON.factory)}</div><p>Rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 resources owned. Price ${money(t.price)}.</p>`;
+      <tr><td>Price</td><td class="r num">${money(t.price)}</td></tr>${rd ? `<tr><td>Rent</td><td class="r num">${money(r.base)}</td></tr><tr><td>Rent with the full set</td><td class="r num">${money(r.base * 2)}</td></tr>
+      <tr><td>Office cost</td><td class="r num">${money(E.OFFICE_COST[t.g] * 3)}</td></tr><tr><td>Rent with an office</td><td class="r num">${money(r.office)}</td></tr>` : ''}</table>${rd ? '' : '<p class="hint">The rents on this card are private: only its owner can read them.</p>'}`;
+  } else if (t.t === 'fact') body = `<div class="pic" style="color:#fff">${svg(ICON.factory)}</div><p>Price ${money(t.price)}.${mayRead(S, i, vis) ? ' Rent $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 resources owned.' : ' The rents are private: only the owner can read them.'}</p>`;
   else body = `<p>${esc(t.t === 'taxpct' ? 'Pay 10% of your cash to the bank. Everyone pays, the poor included.' : t.t === 'taxflat' ? 'Pay $75 to the bank. Everyone pays, the poor included.' : { start: 'Land here with the seat vacant to become the government. Otherwise you may give the government a strike. Passing it pays your lap bonus.', judge: 'Land here to give the government a strike.', prison: 'Landing here is just a visit. You are sent here from the Go to Prison corner, by a Karma card, or by three doubles.', gotoprison: 'Landing here sends you to Prison.', karma: 'Draw a Karma card: money, movement or luck.', policy: 'Draw a policy. It takes effect at once. Two policies at most are in force; the drawer picks which one to replace.', cheat: 'Draw a Cheat card: one free cheat with no punishment.' }[t.t] || '')}</p>`;
   const own = o >= 0 ? `Owned by ${esc(S.players[o].name)}${(S.level[i] > 0 && (o === vis || over)) ? ' (you have an office here)' : ''}` : (t.t === 'prop' || t.t === 'fact' ? 'Unowned' : '');
   return `<div class="card insp"><h3><span>${esc(lab)}</span><button class="xbtn" id="xinsp" aria-label="Close">x</button></h3>${body}<div>${own}</div></div>`;
@@ -407,7 +476,7 @@ function logHTML(S, vis, over) {
 /* ---------- rulebook ---------- */
 function renderModal() {
   let m = $('modal'); if (m) m.remove();
-  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td><td class="r">${money(RT[i].base)}</td><td class="r">${money(RT[i].base * 2)}</td><td class="r">${money(E.OFFICE_COST[t.g] * 3)}</td><td class="r">${money(RT[i].office)}</td></tr>`); });
+  const rows = []; E.TILES.forEach((t, i) => { if (t.t === 'prop') rows.push(`<tr><td><span class="sw" style="--c:${COL[t.g]}"></span>${esc(t.brand)}</td><td>${esc(t.state)}</td><td class="r">${money(t.price)}</td></tr>`); });
   const d = document.createElement('div'); d.className = 'modal'; d.id = 'modal';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Rules"><div class="row" style="justify-content:space-between"><h2>How Double Down works</h2><button class="btn" id="close">Close</button></div>
   <h3>Goal</h3><p>After 30 rounds the player with the highest net worth (cash, properties, offices) wins. If everyone else goes bankrupt, the last player standing wins at once.</p>
@@ -415,12 +484,12 @@ function renderModal() {
   <h3>Playing online</h3><p>One player creates a room and shares the five-letter code (or the link). Everyone joins on their own device, picks a class, and the host starts the game; open seats are played by bots. Your private information stays on the server and is sent only to you. If you do not act within about 90 seconds a bot plays your turn for you; if you miss three turns in a row you go bankrupt and your properties return to the bank.</p>
   <h3>A turn</h3><ul><li>Before you roll you may open an office on a property in a full colour set you own (one office per property, $150 to $600 depending on the set), or offer double price for the last tile of a set. Offices are hidden from the other players.</li><li>Roll two dice. Doubles let you roll again; three in a row sends you to prison. Passing Double Down pays your class lap bonus.</li><li>Unowned property: buy it or skip it. Someone else's property: pay rent. Click any tile to inspect it.</li><li>The Go to Prison corner and some Karma cards send you to the Prison corner. Landing there by dice is only a visit. In prison you pay $50 or roll doubles, and after three failed rolls you pay and move.</li></ul>
   <h3>Government and policies</h3><ul><li>Land on Double Down with the seat vacant and you become the government. You draw three policy cards and keep one; the other two go back to the deck. The government cannot open offices.</li><li>The Policy tile draws one policy for whoever lands there. It takes effect at once.</li><li>At most two policies are in force. When a third arrives, the player who drew it chooses which one to replace. Wealth Levy and Bailout are instant and never occupy a slot. Policies stay in force when the government changes.</li><li>The government collects the rent tax on every rent paid by the other players: poor $0, rich $20. Income Tax tiles go to the bank.</li><li>Landing on Double Down or the Judge lets you give the government a strike. Two strikes remove a poor government, three remove a rich one. An empty seat draws one random policy.</li></ul>
-  <h3>Cheating</h3><ul><li>Ownership is public, offices are not. A full set with no office can claim office rent as a bluff. Anyone can also underpay.</li><li>The other side may challenge. Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
+  <h3>Cheating</h3><ul><li>Property cards are private. Everybody sees what a property costs; only its owner reads its rents. Ownership is public, offices are not.</li><li>Landing on a property: the owner has 30 seconds to ask for the rent and types the amount. Ask for nothing and no rent is paid. Ask for more than the card says and that is a cheat.</li><li>The payer then pays the claim, challenges it, or types a smaller amount. A smaller payment is a cheat unless the owner disputes it within 20 seconds; when the time runs out the payment stands.</li><li>Catch a cheater and the true amount settles, then the cheater pays double the difference as a fine (government: four times, plus a strike). Challenge an honest claim or payment and you pay the other player $100.</li><li>A Cheat card gives one cheat with no risk: overcharge, underpay, tax dodge or tax skim.</li></ul>
   <h3>Bankruptcy</h3><p>If you cannot pay, you sell offices and properties to the bank at half price. If even that cannot cover a debt to another player, you are out: that player takes your cash and your properties.</p>
   <h3>Classes</h3><table><tr><th>Class</th><th class="r">Start</th><th class="r">Lap bonus</th><th class="r">Tax per rent</th><th class="r">Strikes to fall</th></tr><tr><td>Poor</td><td class="r">$650</td><td class="r">$300</td><td class="r">$0</td><td class="r">2</td></tr><tr><td>Rich</td><td class="r">$1,250</td><td class="r">$170</td><td class="r">$20</td><td class="r">3</td></tr></table>
   <p class="hint">Each seat after the first starts with $70 more. Everyone pays the Income Tax tiles (10% of cash, or $75), the poor included.</p>
-  <h3>Properties and rents</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th><th class="r">Rent</th><th class="r">Full set</th><th class="r">Office cost</th><th class="r">Office rent</th></tr>${rows.join('')}</table>
-  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200 and pay $75 / $150 / $300 / $600 for 1 / 2 / 3 / 4 owned. Rent doubles on a full set with no office.</p></div>`;
+  <h3>Properties</h3><table><tr><th>Brand</th><th>State</th><th class="r">Price</th></tr>${rows.join('')}</table>
+  <p class="hint">Resources (Coal, Copper, Cement, Steel) cost $200. Rents are not printed here: you read a property's rents only on a card you own, so you buy without knowing them.</p></div>`;
   document.body.appendChild(d);
   $('close').onclick = () => { showRules = false; d.remove(); };
   d.addEventListener('click', (e) => { if (e.target === d) { showRules = false; d.remove(); } });
@@ -563,6 +632,7 @@ function waitHTML(S, p, v) {
     <div class="hint" id="cd2"></div></div>`;
 }
 function renderOnline() {
+  const typed0 = keepTyped();
   const v = O.view, S = cur.S, pend = cur.pending, over = v.phase === 'over', me = O.seat;
   const mine = pend && pend.type !== 'wait';
   const meP = S.players[me], missed = v.seats[me].missed;
@@ -571,11 +641,13 @@ function renderOnline() {
   $('root').innerHTML = `<div class="app">
     <div class="topbar"><span class="brand">Double Down</span><span class="chip">Room ${esc(O.code)}</span><span class="chip you" style="--pc:${PCOL[me]}">You: ${esc(meP.name)}</span><span class="chip" id="cd" aria-live="off"></span><span class="sp"></span><span class="hint" id="net" style="margin:0"></span>
       <button class="btn" id="rules">Rules</button><button class="btn" id="newg">Leave</button></div>
-    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : me, pend ? pend.pid : -1)}</div>
+    <div class="bw">${statusHTML(S, pend)}${boardHTML(S, over ? -2 : me, pend ? pend.pid : -1, pend && v.deadline ? Math.max(0, Math.round((v.deadline - (Date.now() + O.off)) / 1000)) : null, v.pendingType)}</div>
     <div class="side">${warn}${over ? endHTML(S) : mine ? decideHTML(S, pend) : pend ? waitHTML(S, pend, v) : ''}${inspect !== null ? inspectHTML(S, me, over) : ''}${govHTML(S)}${playersHTML(S, pend)}${logHTML(S, me, over)}</div></div>`;
   $('rules').onclick = () => { showRules = true; renderModal(); };
   $('newg').onclick = () => { if (over || confirm('Leave this game? Your seat will be played by a bot, and you go bankrupt after three missed turns.')) leaveOnline('', over); };
   document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => { inspect = null; err = ''; act({ op: 'act', answer: b.dataset.o, n: v.n }); });
+  wireInputs((a) => act({ op: 'act', answer: a, n: v.n }), mine ? pend : null);
+  restoreTyped(typed0);
   document.querySelectorAll('[data-tile]').forEach((t) => t.onclick = () => { inspect = inspect === +t.dataset.tile ? null : +t.dataset.tile; renderOnline(); });
   const xi = $('xinsp'); if (xi) xi.onclick = () => { inspect = null; renderOnline(); };
   const lg = $('log'); if (lg) lg.scrollTop = lg.scrollHeight;
@@ -587,6 +659,7 @@ function tickCountdown() {
   const v = O.view, secs = Math.max(0, Math.round((v.deadline - (Date.now() + O.off)) / 1000));
   const mine = v.pending.type !== 'wait', who = v.S.players[v.pending.pid].name;
   const t = mine ? `Your move: ${secs}s left, then a bot plays` : `${who}: ${secs}s`;
+  const ct = $('ct'); if (ct) { ct.textContent = ct.textContent.replace(/( · \d+s)?$/, ' · ' + secs + 's'); ct.classList.toggle('urgent', secs <= 5); }
   const c = $('cd'); if (c) c.textContent = t; const c2 = $('cd2'); if (c2) c2.textContent = secs > 0 ? `If ${who} does not act in ${secs}s a bot plays for them.` : 'Waiting for the server to apply the timeout...';
 }
 
