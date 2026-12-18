@@ -26,22 +26,34 @@ function autoPick(S, req) {
     case 'strike': return 'no';
     case 'sell': return 'decline';
     case 'audit': return 'accept';
-    case 'claim': return 'honest';
+    case 'claim': return 'none';                 // the claim window ran out: nobody collects
     case 'respond': return 'pay';
     default: return has('payout') ? 'payout' : req.options[0].id;
   }
 }
+// An option may carry `input: {min, max, def}`: the answer is then "<id>:<whole number>" (e.g. "claim:35") with the number in range.
+function validAnswer(req, a) {
+  a = String(a);
+  for (const o of req.options) {
+    if (o.input) { if (a.startsWith(o.id + ':')) { const n = a.slice(o.id.length + 1); if (/^\d{1,6}$/.test(n) && +n >= o.input.min && +n <= o.input.max) return true; } }
+    else if (o.id === a) return true;
+  }
+  return false;
+}
+const typed = (a) => +a.slice(a.indexOf(':') + 1);
+// seconds the claimant / disputer get in the interactive game (the UI and the online server both enforce them)
+const CLAIM_SECS = 30, AUDIT_SECS = 20;
 function ask(S, req) {
   if (S.ai < S.answers.length) {
     let a = S.answers[S.ai];
     if (a === 'auto') { a = autoPick(S, req); if (S.log && req.type === 'turn') L(S, req.pid, S.players[req.pid].name + ' is away: a bot plays this turn'); }
     else if (a === 'forfeit') { if (req.type !== 'turn') throw new Error('forfeit is only legal on a turn'); }
-    else if (!req.options.some((o) => o.id === a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
+    else if (!validAnswer(req, a)) throw new Error('invalid answer "' + a + '" for ' + req.type);
     S.ai++; return a;
   }
   throw new NeedInput(req);
 }
-const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv }); };
+const L = (S, pid, msg, priv) => { if (S.log) S.log.push({ r: S.round, p: pid, m: msg, priv: !!priv, k: S.rollNo || 0 }); };
 const r5 = (x) => Math.max(5, Math.round(x / 5) * 5);
 
 // ---------------------------------------------------------------- board (read from the image, clockwise from Start)
@@ -360,33 +372,36 @@ function settleHuman(S, payer, owner, amt) {
     pay(S, cheater, fine, victim);
     if (cheater.id === S.gov && S.gov === cheater.id && !cheater.bankrupt) giveStrike(S);
   };
-  // 1) the owner states a claim
+  // 1) the owner states a claim. A human owner has to ask for the rent (CLAIM_SECS); not asking means no rent. The amount is typed:
+  //    claiming more than the true rent is the cheat, and it can be challenged.
   const canOffice = t.t === 'prop' && S.level[i] === 0 && hasSet(S, owner.id, t.g);
   const officeClaim = canOffice ? Math.max(amt + 5, Math.round(S.cfg.rentTable[i].office * S.mods.rentG[t.g])) : 0;
   const passClaim = amt + r5(amt * c.inflate);
   let claim = amt, kind = 'honest';
   if (owner.human) {
-    const opts = [{ id: 'honest', label: 'Claim the rent: $' + amt }];
-    if (canOffice) opts.push({ id: 'office', label: 'Claim $' + officeClaim + ' (pretend you have an office)', risky: true });
+    const opts = [{ id: 'claim', label: 'Claim rent', input: { min: 0, max: Math.max(999, amt * 3), def: amt } }];
     if (owner.passes.includes('overcharge')) opts.push({ id: 'pass', label: 'Use your Overcharge card: claim $' + passClaim + ' with no risk' });
-    if (opts.length > 1) {
-      const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. What do you charge?', tile: i, owed: amt, options: opts });
-      if (a === 'office') { claim = officeClaim; kind = 'office'; } else if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
-    }
+    opts.push({ id: 'none', label: 'Let it go: collect nothing' });
+    const a = ask(S, { type: 'claim', pid: owner.id, prompt: payer.name + ' landed on ' + t.name + '. Ask for the rent before the timer runs out.', tile: i, owed: amt, options: opts, timer: CLAIM_SECS });
+    if (a === 'pass') { claim = passClaim; kind = 'pass'; takePass(owner, 'overcharge'); st.passUsed++; }
+    else if (a === 'none' || typed(a) === 0) { L(S, owner.id, owner.name + ' did not claim the rent: ' + payer.name + ' pays nothing for ' + t.name); return; }
+    else { claim = typed(a); if (claim > amt) { kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; } }
+    L(S, owner.id, owner.name + ' claims $' + claim + ' from ' + payer.name + ' for ' + t.name);
   } else {
     const [or, og] = cheatRates(S, owner), rate = S.gov === owner.id ? og : or;
     if (amt >= c.passMinAmt && owner.passes.includes('overcharge')) { takePass(owner, 'overcharge'); st.passUsed++; claim = passClaim; kind = 'pass'; }
     else if (canOffice && rate > 0 && S.R() < rate) { claim = officeClaim; kind = 'office'; st.cheatTries++; if (owner.id === S.gov) st.govCheatTries++; }
   }
-  // 2) the payer responds: pay, challenge, or underpay
-  let action = 'pay';
+  // 2) the payer responds: pay, challenge, or pay a different amount (typed)
+  let action = 'pay', typedPaid = null;
   const lie = claim > amt;
   if (payer.human) {
-    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
     const under = Math.max(0, claim - r5(claim * c.inflate));
-    if (claim >= 20) opts.push({ id: 'underpay', label: 'Underpay: hand over only $' + under, risky: true });
+    const opts = [{ id: 'pay', label: 'Pay $' + claim }, { id: 'paycustom', label: 'Pay a different amount', input: { min: 0, max: claim, def: claim }, risky: true },
+      { id: 'challenge', label: 'Challenge the claim (wrong = you pay $' + c.falseFine + ' to ' + owner.name + ')' }];
     if (payer.passes.includes('underpay') && claim >= 20) opts.push({ id: 'passunder', label: 'Use your Underpay card: pay only $' + under + ' with no risk' });
     action = ask(S, { type: 'respond', pid: payer.id, prompt: owner.name + ' claims $' + claim + ' rent for ' + t.name + '.', tile: i, claim, options: opts });
+    if (action.startsWith('paycustom:')) { typedPaid = typed(action); action = typedPaid >= claim ? 'pay' : 'underpay'; }
   } else {
     const [pr, pg] = cheatRates(S, payer), rate = S.gov === payer.id ? pg : pr;
     if (claim >= c.passMinAmt && payer.passes.includes('underpay')) action = 'passunder';
@@ -412,13 +427,13 @@ function settleHuman(S, payer, owner, amt) {
   }
   if (action === 'pay') { L(S, payer.id, payer.name + ' pays ' + owner.name + ' $' + claim + ' rent at ' + t.name); if (lie && kind === 'office') st.cheatNet[owner.cls] += claim - amt; pay(S, payer, claim, owner); return; }
   if (action === 'passunder') { takePass(payer, 'underpay'); st.passUsed++; }
-  const paid = Math.max(0, claim - r5(claim * c.inflate));
+  const paid = typedPaid != null ? typedPaid : Math.max(0, claim - r5(claim * c.inflate));
   if (action === 'underpay') st.cheatTries++;
   // underpaid: the owner may challenge
   const short = amt - paid;
   if (action === 'underpay' && short > 0) {
     let go;
-    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }] }) === 'challenge';
+    if (owner.human) go = ask(S, { type: 'audit', pid: owner.id, prompt: payer.name + ' paid you only $' + paid + ' for ' + t.name + '. Your rent was $' + amt + '.', tile: i, options: [{ id: 'accept', label: 'Accept $' + paid }, { id: 'challenge', label: 'Challenge: demand the full $' + amt }], timer: AUDIT_SECS }) === 'challenge';
     else go = S.R() < Math.min(1, c.vigilance * S.mods.catchMult);
     if (go) { L(S, owner.id, owner.name + ' challenges ' + payer.name + ' for underpaying'); if (!pay(S, payer, amt, owner)) return; caught(payer, owner, short); return; }
   }
@@ -523,7 +538,7 @@ function strikeOrNot(S, p) {
 function land(S, p) {
   if (S.over || p.bankrupt) return;
   const t = TILES[p.pos], c = S.cfg;
-  if (S.log) L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos));
+  if (S.log) { if (S.last && S.last.pid === p.id) S.last.tile = p.pos; L(S, p.id, p.name + ' lands on ' + tileLabel(p.pos)); }
   switch (t.t) {
     case 'start':
       if (S.gov < 0) becomeGov(S, p); else if (S.gov !== p.id) strikeOrNot(S, p);
@@ -636,6 +651,7 @@ function turnHuman(S, p) {
   for (;;) {
     if (S.over || p.bankrupt) return;
     const [total, dbl] = roll(S);
+    S.rollNo = (S.rollNo || 0) + 1; S.last = { pid: p.id, total, dbl, k: S.rollNo, tile: -1 };
     L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
     if (p.prison > 0) {
       const fine = Math.round(c.prisonFine * S.mods.prisonMult);
@@ -663,7 +679,7 @@ function turn(S, p) {
   for (;;) {
     if (S.over || p.bankrupt) return;
     const [total, dbl] = roll(S);
-    if (S.log) L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : ''));
+    if (S.log) { S.rollNo = (S.rollNo || 0) + 1; S.last = { pid: p.id, total, dbl, k: S.rollNo, tile: -1 }; L(S, p.id, p.name + ' rolls ' + total + (dbl ? ' (doubles)' : '')); }
     if (p.prison > 0) {
       const fine = Math.round(S.cfg.prisonFine * S.mods.prisonMult);
       if (dbl) { p.prison = 0; move(S, p, total); return; }
@@ -739,4 +755,4 @@ function makeRentTable(scale = 3, officeMult = 18, step = 5) {
   });
   return t;
 }
-module.exports = { policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
+module.exports = { validAnswer, CLAIM_SECS, AUDIT_SECS, policyText: policyLabel, _t: { setupGame, pay, land, KARMA, assetValue, enact, govDraw, policyTile, policyPool, POL }, BRANDS, makeRentTable, playGame, replay, NeedInput, OFFICE_COST, tileLabel, TILE_JUDGE, DEFAULT_CFG, TILES, GROUPS, POLICY_IDS, GROUP_TILES, rng };
