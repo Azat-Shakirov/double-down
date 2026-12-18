@@ -168,3 +168,17 @@ test('sanitize hides other players offices and private log lines until the game 
   const fin = sanitize(S, 1, true);
   assert.deepEqual([fin.level[1], fin.level[3], fin.level[6]], [2, 1, 3]);
 });
+
+test('abuse protection: malformed requests never reach the store; creating rooms is rate limited per IP', async () => {
+  const boom = new Proxy({}, { get() { throw new Error('store was touched'); } });
+  for (const body of [{ op: 'state', code: 'abc', token: 'x' }, { op: 'state', code: 'ABCDE', token: 'nothex' }, { op: 'act', code: '!!!!!', token: 'a'.repeat(36) },
+    { op: 'join', code: 'ABCD' }, { op: 'nope' }, null, 'str', { op: 'config', code: 'ABCDE' }]) {
+    const r = await handle(boom, body, 1e12);
+    assert.ok([400, 401, 404].includes(r.status), JSON.stringify(body) + ' -> ' + r.status);
+  }
+  const st = memoryStore(), ctx = { ip: '10.0.0.7' };
+  const { LIMITS } = require('../src/room.js');
+  for (let i = 0; i < LIMITS.create.max; i++) assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, ctx)).status, 200);
+  assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, ctx)).status, 429, 'over the limit');
+  assert.equal((await handle(st, { op: 'create', name: 'x' }, 1e12, { ip: '10.0.0.8' })).status, 200, 'another network is unaffected');
+});

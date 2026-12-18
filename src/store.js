@@ -10,7 +10,7 @@
 const TTL_SECONDS = 24 * 3600;          // an abandoned room disappears a day after its last write
 
 function memoryStore() {
-  const m = new Map();
+  const m = new Map(), hits = new Map();
   return {
     kind: 'memory',
     async get(code) { const r = m.get(code); return r ? JSON.parse(r) : null; },
@@ -19,6 +19,7 @@ function memoryStore() {
       if (expectedRev === 0 ? cur != null : (cur == null || JSON.parse(cur).rev !== expectedRev)) return false;
       m.set(code, JSON.stringify(room)); return true;
     },
+    async hit(key, windowSec) { const now = Date.now(), e = hits.get(key); if (!e || e.until < now) { hits.set(key, { n: 1, until: now + windowSec * 1000 }); return 1; } return ++e.n; },
     _map: m,
   };
 }
@@ -27,6 +28,8 @@ const CAS_LUA = "local cur = redis.call('GET', KEYS[1]) " +
   "if tonumber(ARGV[1]) == 0 then if cur then return 0 end " +
   "else if not cur then return 0 end if cjson.decode(cur).rev ~= tonumber(ARGV[1]) then return 0 end end " +
   "redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1";
+
+const HIT_LUA = "local c = redis.call('INCR', KEYS[1]) if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return c";
 
 function upstashStore(url, token) {
   const call = async (cmd) => {
@@ -43,6 +46,8 @@ function upstashStore(url, token) {
     async cas(code, room, expectedRev) {
       return (await call(['EVAL', CAS_LUA, '1', key(code), String(expectedRev), JSON.stringify(room), String(TTL_SECONDS)])) === 1;
     },
+    // fixed-window counter for rate limiting: returns how many hits this key has had in the current window
+    async hit(key, windowSec) { return Number(await call(['EVAL', HIT_LUA, '1', key, String(windowSec)])); },
   };
 }
 

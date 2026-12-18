@@ -17,7 +17,7 @@ function createServer(opts) {
       let data = ''; req.on('data', (c) => { data += c; if (data.length > 4096) req.destroy(); });
       req.on('end', async () => {
         let body = null; try { body = JSON.parse(data); } catch (e) { /* bad json */ }
-        const out = await handle(st, body);
+        const out = await handle(st, body, Date.now(), { ip: req.socket.remoteAddress });
         res.statusCode = out.status; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(out.json));
       });
       return;

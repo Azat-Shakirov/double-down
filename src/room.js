@@ -260,11 +260,32 @@ const OPS = {
   },
 };
 
+// ---------------------------------------------------------------- abuse protection
+// Everything here runs BEFORE the room is read, so junk traffic costs as few Redis commands as possible.
+const CODE_RE = new RegExp('^[' + CODE_CHARS + ']{5}$'), TOKEN_RE = /^[0-9a-f]{36}$/;
+const LIMITS = { create: { max: 10, windowSec: 600 }, join: { max: 40, windowSec: 600 } };   // per IP; generous so a classroom behind one IP works
+function precheck(body) {
+  if (!body || typeof body !== 'object' || !OPS[body.op]) fail(400, 'Unknown request.');
+  if (body.op !== 'create') {
+    body.code = String(body.code || '').toUpperCase();
+    if (!CODE_RE.test(body.code)) fail(404, 'No room with that code. Check it and try again.');
+    if (body.op !== 'join' && !TOKEN_RE.test(String(body.token || ''))) fail(401, 'You are not in this room (anymore).');
+    if (body.op === 'join' && body.token != null && !TOKEN_RE.test(String(body.token))) body.token = null;
+  }
+}
+async function throttle(store, op, ctx) {
+  const lim = LIMITS[op];
+  if (!lim || !ctx || !ctx.ip || !store.hit) return;
+  const n = await store.hit('dd:rl:' + op + ':' + sha(ctx.ip).slice(0, 16), lim.windowSec);
+  if (n > lim.max) fail(429, 'Too many attempts from this network. Wait a few minutes and try again.');
+}
+
 // ---------------------------------------------------------------- entry point shared by Vercel and the local server
-async function handle(store, body, now) {
+async function handle(store, body, now, ctx) {
   now = now || Date.now();
   try {
-    if (!body || typeof body !== 'object' || !OPS[body.op]) fail(400, 'Unknown request.');
+    precheck(body);
+    await throttle(store, body.op, ctx);
     return { status: 200, json: await OPS[body.op](store, body, now) };
   } catch (e) {
     if (e instanceof Fail) return { status: e.code, json: { ok: false, error: e.message } };
@@ -274,4 +295,4 @@ async function handle(store, body, now) {
   }
 }
 
-module.exports = { sanitize, handle, ONLINE_CFG, T, MAX_MISSED, BOTNAMES, viewFor, tickRoom, game };
+module.exports = { LIMITS, sanitize, handle, ONLINE_CFG, T, MAX_MISSED, BOTNAMES, viewFor, tickRoom, game };

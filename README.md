@@ -56,6 +56,7 @@ How it works
 - **Players who disappear.** A decision that nobody makes for 90 s (45 s off-turn) is answered by a bot (`'auto'` answer in the engine). Seats that look away (tab closed, or a missed turn) are timed out after 30 s / 8 s. Missing a turn counts one strike against the seat; any real action resets the count; **3 missed turns in a row = bankrupt, properties go back to the bank** (`'forfeit'` answer). Timeouts are applied lazily by whoever polls next, so nothing runs while the whole table is gone.
 - **Joining.** Names (max 14 chars) are cleaned and made unique. The token that proves who you are is random, stored on the device (`localStorage`) and only its SHA-256 hash is stored on the server, so a reload or a closed tab rejoins the same seat.
 - Rooms expire 24 h after the last write.
+- **Abuse protection (best effort).** Malformed room codes and tokens are rejected before Redis is touched; creating rooms is limited to 10 per network per 10 minutes and joining to 40 (generous enough for a classroom behind one IP; Redis counter, `LIMITS` in `src/room.js`). A tab with no input for 20 minutes stops polling until the player taps Resume. This does not stop a determined flood of well-formed requests: for that turn on a rate-limit rule in the Vercel Firewall (project, Firewall, add a rule for path `/api/room`).
 
 ### Deploying the online mode on Vercel (one-time, about 5 minutes)
 

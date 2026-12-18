@@ -473,7 +473,7 @@ function saveSession(code, token, seat) { store.set('dd-room-' + code, JSON.stri
 function enter(code, token, seat) {
   if (O) clearTimeout(O.timer);
   G = null; cur = null; err = ''; inspect = null; prevLog = 0;
-  O = { code, token, seat, view: null, v: 0, off: 0, fails: 0, busy: false, prevTotal: 0, timer: null, ticker: null };
+  O = { code, token, seat, view: null, v: 0, off: 0, fails: 0, busy: false, prevTotal: 0, timer: null, ticker: null, lastInput: Date.now(), paused: false };
   try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) { /* ignore */ }
   $('root').innerHTML = '<div class="setup"><p class="tag">Joining room ' + esc(code) + '...</p></div>';
   O.ticker = setInterval(tickCountdown, 1000);
@@ -485,8 +485,19 @@ function leaveOnline(msg, forget) {
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
   renderSetup();
 }
+// Polling costs the server real quota, so a tab nobody touches for IDLE_MS stops polling until the person taps Resume.
+const IDLE_MS = 20 * 60 * 1000;
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, () => { if (O && !O.paused) O.lastInput = Date.now(); }, { passive: true }));
+function pauseOnline() {
+  O.paused = true; clearTimeout(O.timer);
+  const d = document.createElement('div'); d.id = 'paused'; d.setAttribute('role', 'dialog'); d.style.cssText = 'position:fixed;inset:0;background:rgba(20,21,26,.88);display:grid;place-items:center;z-index:50;padding:16px';
+  d.innerHTML = '<div class="card" style="max-width:380px;text-align:center"><h3 style="margin-top:0">Paused</h3><p>This tab was idle for 20 minutes, so it stopped checking the server to save capacity. If a game is running, a bot has been playing your turns.</p><button class="btn gold" id="resume">Resume</button></div>';
+  document.body.appendChild(d);
+  $('resume').onclick = () => { d.remove(); O.paused = false; O.lastInput = Date.now(); poll(); };
+}
 async function poll() {
-  const me = O; if (!me) return;
+  const me = O; if (!me || me.paused) return;
+  if (Date.now() - me.lastInput > IDLE_MS) return pauseOnline();
   const r = await api({ op: 'state', code: me.code, token: me.token, v: me.v });
   if (O !== me) return;
   if (r.status === 401 || r.status === 404) return leaveOnline(r.error || 'That room is gone.', true);

@@ -13,6 +13,7 @@ module.exports = async function (req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
   if (body && JSON.stringify(body).length > 4096) body = null;
-  const out = await handle(store, body);
+  const ip = String(req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || (req.socket && req.socket.remoteAddress) || '').trim();
+  const out = await handle(store, body, Date.now(), { ip });
   res.statusCode = out.status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(out.json));
 };
